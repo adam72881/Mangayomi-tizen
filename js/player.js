@@ -58,10 +58,48 @@
 
   // Referer, Origin e Cookie il browser della TV non li manda. Il lettore
   // Samsung sì, con setStreamingProperty.
-  function needsNativeHeaders(chosen) {
+  function hasStreamHeaders(chosen) {
     const h = chosen && chosen.headers;
     if (!h) return false;
-    return Object.keys(h).some((k) => /^(referer|referrer|origin|cookie|cookie2)$/i.test(k) && h[k]);
+    return Object.keys(h).some((k) => /^(referer|referrer|origin|user-agent|cookie|cookie2)$/i.test(k) && h[k]);
+  }
+
+  function pandaFirst(chosen) {
+    const h = (chosen && chosen.headers) || {};
+    const blob = [h.Referer, h.referer, h.Origin, h.origin, chosen && chosen.url].join(" ");
+    return /pandalive\.co\.kr/i.test(blob);
+  }
+
+  function avReady() {
+    return !!(window.webapis && window.webapis.avplay);
+  }
+
+  function appDiag(player, detail) {
+    const ver = (Mly && Mly.version) || "?";
+    return "App " + ver + " · " + player + (detail ? " · " + detail : "");
+  }
+
+  function avCode(value) {
+    if (value == null || value === "") return "sconosciuto";
+    if (typeof value === "string" || typeof value === "number") return String(value);
+    return value.name || value.message || value.code || value.type || "sconosciuto";
+  }
+
+  function hlsNetFatal(data) {
+    if (!data || !data.fatal) return false;
+    if (data.type === "networkError") return true;
+    const details = String(data.details || "");
+    if (/LoadError|LoadTimeOut|TimeOut/i.test(details)) return true;
+    const code = data.response && data.response.code;
+    return code === 0 || code === 403;
+  }
+
+  function hlsStatus(data) {
+    const details = data && data.details ? String(data.details) : (data && data.type) || "";
+    const code = data && data.response ? data.response.code : undefined;
+    if (code === 0 || code) return details + " HTTP " + code;
+    if (data && data.type === "networkError") return details + " HTTP 0";
+    return details;
   }
 
   function setAvPlane(on) {
@@ -76,16 +114,17 @@
       if (!h[k] || /^user-agent$/i.test(k)) return;
       lines.push(k + ": " + String(h[k]).replace(/[\r\n]+/g, " "));
     });
-    try { av.setStreamingProperty("USER_AGENT", ua); } catch (e) {}
+    let mode = "USER_AGENT";
+    try { av.setStreamingProperty("USER_AGENT", ua); } catch (e) { mode = "header non impostati"; }
     if (lines.length) {
       const block = lines.join("\r\n") + "\r\n";
       let sent = false;
-      // Samsung: CUSTOM_MESSAGE è per le impostazioni del motore di streaming.
-      // Da Tizen 6 un nome fuori enum lancia TypeMismatchError: in quel caso
-      // gli stessi header vanno in coda allo User-Agent.
-      try { av.setStreamingProperty("CUSTOM_MESSAGE", block); sent = true; } catch (e) {}
+      // Samsung descrive CUSTOM_MESSAGE per il motore di streaming (Referer, Origin).
+      // Da Tizen 6 un nome fuori enum lancia TypeMismatchError: gli stessi header
+      // vanno allora in coda allo User-Agent.
+      try { av.setStreamingProperty("CUSTOM_MESSAGE", block); sent = true; mode = "CUSTOM_MESSAGE"; } catch (e) {}
       if (!sent) {
-        try { av.setStreamingProperty("USER_AGENT", ua + "\r\n" + block); } catch (e2) {}
+        try { av.setStreamingProperty("USER_AGENT", ua + "\r\n" + block); mode = "USER_AGENT+header"; } catch (e2) {}
       }
     }
     const cookie = h.Cookie || h.cookie;
@@ -93,12 +132,13 @@
       try { av.setStreamingProperty("COOKIE", String(cookie)); } catch (e) {}
     }
     try { av.setStreamingProperty("ADAPTIVE_INFO", "STARTBITRATE=HIGHEST"); } catch (e) {}
+    return mode;
   }
 
   function playWithAv(chosen, startMs) {
     const av = window.webapis && window.webapis.avplay;
     if (!av || !chosen || !chosen.url) {
-      showError("hls.js non ha aperto la playlist e il lettore Samsung non è disponibile.");
+      showError("Il lettore Samsung non è disponibile: manca webapis.\n" + appDiag("hls.js", "webapis assente"));
       return;
     }
     if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
@@ -109,15 +149,16 @@
       video.removeAttribute("src");
       try { video.load(); } catch (e) {}
     }
+    let mode = "header non impostati";
     try {
       av.open(chosen.url);
       try { av.setDisplayRect(0, 0, 1920, 1080); } catch (e) {}
-      applyAvHeaders(av, chosen);
+      mode = applyAvHeaders(av, chosen);
       av.setListener({
         onbufferingstart: () => setWaiting(true),
         onbufferingcomplete: () => { played = true; setWaiting(false); clearError(); },
         onstreamcompleted: () => onEnded(),
-        onerror: () => showError("Il lettore Samsung non ha aperto la diretta. Referer e Origin gli sono stati chiesti, ma il CDN li ha rifiutati."),
+        onerror: (eventType) => showError("Il lettore Samsung non ha aperto la diretta.\n" + appDiag("AVPlay", avCode(eventType) + " · " + mode)),
       });
       av.prepareAsync(() => {
         if (startMs > 3000) { try { av.seekTo(startMs); } catch (e) {} }
@@ -125,11 +166,11 @@
         played = true;
         setWaiting(false);
         clearError();
-      }, () => showError("Il lettore Samsung non ha preparato la diretta."));
+      }, (err) => showError("Il lettore Samsung non ha preparato la diretta.\n" + appDiag("AVPlay", avCode(err) + " · " + mode)));
     } catch (e) {
       usingAv = false;
       setAvPlane(false);
-      showError("Il lettore Samsung non ha aperto questo flusso.");
+      showError("Il lettore Samsung non ha aperto questo flusso.\n" + appDiag("AVPlay", avCode(e && e.message) + " · " + mode));
     }
   }
   let lastSave = 0;
@@ -521,6 +562,10 @@
         usingAv = false;
       }
     }
+    if (src.hls && pandaFirst(chosen) && avReady()) {
+      playWithAv(chosen, startMs);
+      return;
+    }
     if (src.hls && window.Hls && window.Hls.isSupported()) {
       hls = new window.Hls({
         autoStartLoad: false,
@@ -545,15 +590,19 @@
       });
       hls.on(window.Hls.Events.ERROR, (_, data) => {
         if (!data || !data.fatal) return;
-        // hls.js non può mandare Referer e Origin. Se il CDN li vuole, si passa
-        // al lettore Samsung, che li imposta lui. Chaturbate e SOOP, che partono
-        // con hls.js, non arrivano qui.
-        if (!usingAv && !chosen._avTried && needsNativeHeaders(chosen) && window.webapis && window.webapis.avplay) {
+        // Errore di rete (anche status 0, senza CORS): se il video ha chiesto
+        // Referer, Origin o User-Agent si passa subito al lettore Samsung.
+        // Chaturbate e SOOP restano su hls.js finché la playlist si apre.
+        if (hlsNetFatal(data) && hasStreamHeaders(chosen) && !usingAv && !chosen._avTried) {
           chosen._avTried = true;
-          playWithAv(chosen, startMs);
+          if (avReady()) {
+            playWithAv(chosen, startMs);
+            return;
+          }
+          showError("Riproduzione HLS non riuscita (" + data.type + "). Manca webapis, quindi il lettore Samsung non parte. " + headerNote() + "\n" + appDiag("hls.js", hlsStatus(data) + " · webapis assente"));
           return;
         }
-        showError("Riproduzione HLS non riuscita (" + data.type + "). " + headerNote());
+        showError("Riproduzione HLS non riuscita (" + data.type + "). " + headerNote() + "\n" + appDiag("hls.js", hlsStatus(data)));
       });
       hls.attachMedia(video);
       hls.loadSource(src.url);
