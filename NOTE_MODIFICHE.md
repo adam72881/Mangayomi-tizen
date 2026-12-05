@@ -2,7 +2,12 @@
 
 Questo è l'unico file con le modifiche di ogni versione e lo stato attuale. `docs/STATO_E_PIANO.md` resta come diario storico dei primi passi (ambiente, firma, installazione).
 
-## Stato attuale (v0.3.11)
+## Stato attuale (v0.3.12)
+
+- PandaTV parte subito su AVPlay, senza passare da hls.js. Il browser della TV non può mandare Referer e Origin, e senza `$WEBAPIS/webapis/webapis.js` il ripiego della 0.3.11 non partiva: `window.webapis` non esisteva e restava il messaggio di hls.js. Ora lo script c'è, insieme al privilegio avplay. Se AVPlay fallisce, l'errore riporta il codice Samsung e una riga con versione, lettore e stato.
+- Le altre sorgenti restano su hls.js. Solo un errore di rete fatale, e solo se il video ha chiesto Referer, Origin o User-Agent, passa ad AVPlay.
+
+## Stato precedente (v0.3.11)
 
 - PandaTV: se hls.js prende 403 perché la playlist vuole Referer o Origin, parte AVPlay. Quegli header vanno con `CUSTOM_MESSAGE`; se Tizen 6 lo rifiuta, in coda a `USER_AGENT`. Il fondo del lettore diventa trasparente così si vede il piano video. Serve PandaTV 1.0.1, che sulla TV non scarica più il master nel browser.
 - Chaturbate e SOOP restano su hls.js finché la playlist si apre.

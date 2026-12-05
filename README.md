@@ -26,7 +26,7 @@ The folder is a Tizen web project: `config.xml` is the TV profile (`tv-samsung`)
 tizen package -t wgt -- .
 ```
 
-Sign the widget with your Samsung certificate and install it with `tizen install` or the device manager. Privileges: internet, unlimited storage, and Samsung AVPlay. HTML video plus the vendored hls.js player is the default. AVPlay is used for MP4 only when Player settings turn it on and `webapis.avplay` exists. HLS stays on hls.js so the top variant can be locked. If that playlist is refused because it needs Referer or Origin, playback falls back to AVPlay, which can send those headers (`CUSTOM_MESSAGE`, or the same lines after `USER_AGENT` on Tizen 6).
+Sign the widget with your Samsung certificate and install it with `tizen install` or the device manager. Privileges: internet, unlimited storage, and Samsung AVPlay. HTML video plus the vendored hls.js player is the default. AVPlay is used for MP4 only when Player settings turn it on and `webapis.avplay` exists. HLS stays on hls.js so the top variant can be locked. PandaTV (a playlist whose Referer or Origin is pandalive.co.kr) starts on AVPlay. Any other HLS that asks for Referer, Origin or User-Agent falls back to AVPlay only after a fatal network error. `$WEBAPIS/webapis/webapis.js` is loaded so `webapis.avplay` exists on the TV.
 
 If a public certificate rejects the AVPlay privilege, remove that one line from `config.xml`. Playback still uses the video element and hls.js.
 
