@@ -40,7 +40,7 @@
     "Parti alla qualità più alta": "Start at the highest quality", "Attivo. Per HLS viene bloccata la variante più alta, non Auto.": "On. For HLS the highest variant is locked, not Auto.",
     "Samsung AVPlay per MP4": "Samsung AVPlay for MP4", "Non disponibile su questo dispositivo. Si usano video HTML e hls.js.": "Not available on this device. HTML video and hls.js are used.",
     "Apri nel browser": "Open in browser", "Apri nel browser della TV": "Open in the TV browser",
-    "Questa TV non ha WebView: Cookie, Referer e User-Agent non si possono impostare. Cloudflare, anti-bot, paywall e verifiche dell'età non vengono aggirati.": "This TV has no WebView: Cookie, Referer and User-Agent can't be set. Cloudflare, anti-bot checks, paywalls and age verification are not bypassed.",
+    "Questa TV non ha una WebView separata: Cookie, Referer e User-Agent non si impostano dalle estensioni. Per Chaturbate, «Accesso» apre la pagina del sito in questa app: la verifica dell'età o il login restano salvati. Non si aggirano.": "This TV has no separate WebView: extensions can't set Cookie, Referer or User-Agent. For Chaturbate, Sign in opens the site inside this app: the age check or the login stays saved. Nothing is bypassed.",
     "OK due volte per sbloccare": "Press OK twice to unlock", "Premi ancora OK per sbloccare": "Press OK again to unlock", "Sbloccato": "Unlocked",
     "Mangayomi per TV Samsung. Libreria anime, estensioni e lettore, con la stessa API delle estensioni di Mangayomi.": "Mangayomi for Samsung TV. Anime library, extensions and player, with the same extension API as Mangayomi.",
     "La riproduzione parte alla qualità più alta. Per HLS si usa la variante più alta, non Auto.": "Playback starts at the highest quality. For HLS the highest variant is used, not Auto.",
@@ -64,6 +64,8 @@
     "Tempo guardato": "Time watched", "Sorgenti installate": "Installed sources", "Ultima visione": "Last watched", "Sorgenti più guardate": "Most watched sources",
     "Guarda qualche episodio per vedere qui le sorgenti più usate.": "Watch a few episodes to see your most used sources here.", "Episodi": "Episodes", "Aggiungi alla libreria ": "Add to library",
     "Accessi dei siti (sperimentale)": "Site logins (experimental)",
+    "Accesso": "Sign in",
+    "Apri verifica o accesso": "Open age check or sign-in",
     "Lingua della TV (automatica)": "TV language (automatic)", "Si applica subito; l'app si ricarica.": "Applied right away; the app reloads.",
   };
 
