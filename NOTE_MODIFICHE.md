@@ -2,7 +2,13 @@
 
 Questo è l'unico file con le modifiche di ogni versione e lo stato attuale. `docs/STATO_E_PIANO.md` resta come diario storico dei primi passi (ambiente, firma, installazione).
 
-## Stato attuale (v0.3.9, Chaturbate sulla TV)
+## Stato attuale (v0.3.10)
+
+- In Altro e sulla schermata d'errore si legge la versione dell'app.
+- Se Chaturbate chiede la verifica o l'accesso, accanto a Riprova c'è «Accesso» (focus iniziale). Apre la pagina dentro l'app e salva la sessione. Anche «Web», su questa sorgente, fa la stessa cosa.
+- Il QR del login account non esiste: quello del sito è la verifica in due passi, e non porta la sessione sulla TV. Non è stato messo un QR inventato.
+
+## Stato precedente (v0.3.9, Chaturbate sulla TV)
 
 - Chaturbate: «Accesso» apre la pagina del sito dentro l'app (non nel browser della TV), così la verifica dell'età o il login restano nei cookie dell'app. Il lettore unisce video e audio e non usa il modo a bassa latenza, che sulla TV blocca la diretta. Serve l'estensione 1.3.6.
 - Installazione: come in `docs/INSTALLAZIONE.md`. Sulla TV, dopo l'aggiornamento, in Chaturbate premi «Accesso», completa Yoti o entra nell'account, poi Indietro. In Estensioni aggiorna Chaturbate se non è già 1.3.6.
