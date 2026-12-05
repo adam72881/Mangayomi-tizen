@@ -51,6 +51,7 @@
   }
 
   let hls = null;
+  let hlsBlob = null;
   let video = null;
   let frame = null;
   let usingAv = false;
@@ -175,6 +176,7 @@
     played = false;
     clearTimeout(hideTimer);
     if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
+    if (hlsBlob) { try { URL.revokeObjectURL(hlsBlob); } catch (e) {} hlsBlob = null; }
     if (usingAv && window.webapis && window.webapis.avplay) {
       try { window.webapis.avplay.stop(); window.webapis.avplay.close(); } catch (e) {}
     }
@@ -396,8 +398,31 @@
     paintChrome();
   }
 
-  async function playUrl(url, startMs) {
+  // Video e audio di Chaturbate sono due playlist. Il lettore le riunisce in un
+  // master locale e blocca la qualità più alta. LL-HLS (i pezzi da una frazione
+  // di secondo) sulla TV si pianta: si usano i segmenti interi, stessa risoluzione.
+  function sourceFor(chosen) {
+    const raw = chosen && chosen.url || "";
+    const audio = chosen && chosen.audios && chosen.audios[0] && (chosen.audios[0].file || chosen.audios[0].url);
+    if (!audio || !/\.m3u8(\?|$)/i.test(raw)) return { url: raw, hls: /\.m3u8(\?|$)/i.test(raw) };
+    const master = [
+      "#EXTM3U",
+      "#EXT-X-VERSION:6",
+      '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="Audio",DEFAULT=YES,AUTOSELECT=YES,URI="' + String(audio).replace(/"/g, "%22") + '"',
+      '#EXT-X-STREAM-INF:BANDWIDTH=10000000,AUDIO="a"',
+      raw,
+    ].join("\n");
+    const blob = URL.createObjectURL(new Blob([master], { type: "application/vnd.apple.mpegurl" }));
+    return { url: blob, hls: true, blob: true };
+  }
+
+  async function playUrl(target, startMs) {
+    const chosen = target && typeof target === "object" ? target : { url: target };
+    const url = chosen.url;
     if (await isPlaceholderStream(url)) { blockOfflineRoom(); return; }
+    const src = sourceFor(chosen);
+    if (hlsBlob) { try { URL.revokeObjectURL(hlsBlob); } catch (e) {} hlsBlob = null; }
+    if (src.blob) hlsBlob = src.url;
     const useAv = Mly.memory.settings.useAvPlay && window.webapis && window.webapis.avplay && !/\.m3u8(\?|$)/i.test(url);
     if (useAv) {
       usingAv = true;
@@ -418,8 +443,15 @@
         usingAv = false;
       }
     }
-    if (/\.m3u8(\?|$)/i.test(url) && window.Hls && window.Hls.isSupported()) {
-      hls = new window.Hls({ autoStartLoad: false, capLevelToPlayerSize: false, startLevel: 0 });
+    if (src.hls && window.Hls && window.Hls.isSupported()) {
+      hls = new window.Hls({
+        autoStartLoad: false,
+        capLevelToPlayerSize: false,
+        startLevel: -1,
+        testBandwidth: false,
+        lowLatencyMode: false,
+        liveDurationInfinity: true,
+      });
       hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
         const locked = lockHighest(hls);
         if (locked.height > 1) lockedHeight = locked.height;
@@ -438,10 +470,10 @@
         showError("Riproduzione HLS non riuscita (" + data.type + "). " + headerNote());
       });
       hls.attachMedia(video);
-      hls.loadSource(url);
+      hls.loadSource(src.url);
       return;
     }
-    if (/\.m3u8(\?|$)/i.test(url)) {
+    if (src.hls) {
       showError("Questo flusso è HLS e hls.js non è disponibile, quindi non si può scegliere la variante più alta.");
       return;
     }
@@ -527,6 +559,10 @@
   function attach(next) {
     stop(true);
     frame = next;
+    // Diretta con audio separato: si tiene solo la qualità più alta, senza scelta.
+    if ((frame.videos || []).some((v) => v && v.audios && v.audios.length)) {
+      frame.videos = [frame.videos[bestIndex(frame.videos)]];
+    }
     frame.videoIndex = bestIndex(frame.videos);
     video = document.getElementById("player-video");
     const chosen = frame.videos[frame.videoIndex];
@@ -560,7 +596,7 @@
     // The key that opened the player (OK, or Giù on some remotes) must not
     // also hit "episodio successivo" once this screen exists.
     ignoreKeysUntil = Date.now() + 450;
-    playUrl(chosen.url, start);
+    playUrl(chosen, start);
     loadSubtitles();
     show();
     remember(false);
@@ -601,7 +637,7 @@
       video.removeAttribute("src");
     }
     lockedHeight = 0;
-    playUrl(frame.videos[i].url, at);
+    playUrl(frame.videos[i], at);
     subIndex = -1;
     loadSubtitles();
     paintChrome();

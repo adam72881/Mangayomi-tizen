@@ -2,7 +2,12 @@
 
 Questo è l'unico file con le modifiche di ogni versione e lo stato attuale. `docs/STATO_E_PIANO.md` resta come diario storico dei primi passi (ambiente, firma, installazione).
 
-## Stato attuale (v0.3.8, ramo `claude/v038-lucchetto-traduzione`)
+## Stato attuale (v0.3.9, Chaturbate sulla TV)
+
+- Chaturbate: «Accesso» apre la pagina del sito dentro l'app (non nel browser della TV), così la verifica dell'età o il login restano nei cookie dell'app. Il lettore unisce video e audio e non usa il modo a bassa latenza, che sulla TV blocca la diretta. Serve l'estensione 1.3.6.
+- Installazione: come in `docs/INSTALLAZIONE.md`. Sulla TV, dopo l'aggiornamento, in Chaturbate premi «Accesso», completa Yoti o entra nell'account, poi Indietro. In Estensioni aggiorna Chaturbate se non è già 1.3.6.
+
+## Stato precedente (v0.3.8, ramo `claude/v038-lucchetto-traduzione`)
 
 - `main` è la v0.3.7, provata sulla TV con le PR #11 e #12 (punti 1–7 e 14–29 ok; i punti 8–13, login e preferiti, sono da provare più avanti). La v0.3.8 passa i test headless (177 PASS) e va provata sulla TV con la checklist della sua PR. Installazione: `docs/INSTALLAZIONE.md`.
 - **Test:** `tools/run-tests.sh` dalla radice del repository. Servono node 20+, Chrome o Chromium (variabile `CHROME`) e Internet: i test usano il repository delle estensioni e i siti veri.

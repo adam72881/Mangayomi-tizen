@@ -612,7 +612,7 @@
   }
 
   function renderAbout() {
-    return screen("about", "Informazioni", '<div class="prose"><p>Mangayomi per TV Samsung. Libreria anime, estensioni e lettore, con la stessa API delle estensioni di Mangayomi.</p><p>Versione 0.3.8</p><p>Questa TV non ha WebView: Cookie, Referer e User-Agent non si possono impostare. Cloudflare, anti-bot, paywall e verifiche dell\'età non vengono aggirati.</p><p>La riproduzione parte alla qualità più alta. Per HLS si usa la variante più alta, non Auto.</p><p>Le estensioni arrivano dai repository indicati in Altro › Sfoglia.</p></div>', "");
+    return screen("about", "Informazioni", '<div class="prose"><p>Mangayomi per TV Samsung. Libreria anime, estensioni e lettore, con la stessa API delle estensioni di Mangayomi.</p><p>Versione 0.3.9</p><p>Questa TV non ha una WebView separata: Cookie, Referer e User-Agent non si impostano dalle estensioni. Per Chaturbate, «Accesso» apre la pagina del sito in questa app: la verifica dell\'età o il login restano salvati. Non si aggirano.</p><p>La riproduzione parte alla qualità più alta. Per HLS si usa la variante più alta, non Auto.</p><p>Le estensioni arrivano dai repository indicati in Altro › Sfoglia.</p></div>', "");
   }
 
   function renderPlayerSettings() {
@@ -655,7 +655,8 @@
     const tabs = '<div class="pills"><button type="button" class="pill' + (frame.tab === "popular" ? " is-on" : "") + '" data-focus data-fid="src-tab-popular" data-down="grid-source"' + (frame.tab === "popular" ? " data-autofocus" : "") + ' data-act="src-tab" data-tab="popular">Popolari</button>' +
       (frame.supportsLatest !== false ? '<button type="button" class="pill' + (frame.tab === "latest" ? " is-on" : "") + '" data-focus data-fid="src-tab-latest" data-down="grid-source"' + (frame.tab === "latest" ? " data-autofocus" : "") + ' data-act="src-tab" data-tab="latest">Ultimi</button>' : "") +
       "</div>";
-    const tools = '<div class="top-actions"><button type="button" class="text-btn" data-focus data-fid="src-search" data-act="src-search">Cerca</button><button type="button" class="text-btn" data-focus data-fid="src-filter" data-act="src-filter">Filtri</button><button type="button" class="text-btn" data-focus data-act="open-prefs" data-id="' + esc(frame.sourceId) + '">Impostazioni</button><button type="button" class="text-btn" data-focus data-act="no-webview">Web</button></div>';
+    const cb = isChaturbate(frame.sourceId);
+    const tools = '<div class="top-actions"><button type="button" class="text-btn" data-focus data-fid="src-search" data-act="src-search">Cerca</button><button type="button" class="text-btn" data-focus data-fid="src-filter" data-act="src-filter">Filtri</button><button type="button" class="text-btn" data-focus data-act="open-prefs" data-id="' + esc(frame.sourceId) + '">Impostazioni</button><button type="button" class="text-btn" data-focus data-act="' + (cb ? "cb-auth" : "no-webview") + '">' + (cb ? "Accesso" : "Web") + "</button></div>";
     let body = tabs;
     if (frame.tab === "search") {
       const parts = [];
@@ -665,7 +666,7 @@
       body += '<p class="query-line">Ricerca: ' + esc(parts.join(" · ") || "tutti i risultati") + "</p>";
     }
     if (frame.loading) body += '<div class="empty"><h2>Caricamento…</h2></div>';
-    else if (frame.error) body += '<div class="empty"><h2>Impossibile caricare la sorgente</h2><p>' + esc(frame.error) + '</p><button type="button" class="primary" data-focus data-fid="src-retry" data-autofocus data-act="src-retry">Riprova</button></div>';
+    else if (frame.error) body += '<div class="empty"><h2>Impossibile caricare la sorgente</h2><p>' + esc(frame.error) + '</p><div class="button-row"><button type="button" class="primary" data-focus data-fid="src-retry" data-autofocus data-act="src-retry">Riprova</button>' + (isChaturbate(frame.sourceId) && /verifica|età|eta|webview|browser|pagina|accesso/i.test(frame.error) ? '<button type="button" class="primary" data-focus data-fid="src-auth" data-act="cb-auth">Apri verifica o accesso</button>' : "") + "</div></div>";
     else if (!frame.items.length) body += '<div class="empty"><h2>Nessun risultato</h2></div>';
     else {
       body += '<div id="grid-source" class="vgrid-host" data-mount="source" data-focus data-grid="1" data-fid="grid-source" data-up="' + (frame.tab === "search" ? "src-search" : "src-tab-" + frame.tab) + '" data-autofocus tabindex="0"></div>';
@@ -700,7 +701,7 @@
     const actions = [
       act("toggle-lib", inLib ? "In libreria" : "Aggiungi alla libreria", inLib ? DICON.heartOn : DICON.heart, "detail-lib"),
       inLib ? act("detail-cats", "Categorie", DICON.label, "detail-cats") : "",
-      act("no-webview", "Web", DICON.web, "detail-web"),
+      act(isChaturbate(frame.sourceId) ? "cb-auth" : "no-webview", isChaturbate(frame.sourceId) ? "Accesso" : "Web", DICON.web, "detail-web"),
       inLib ? act("detail-migrate", "Migra", DICON.migrate, "detail-migrate") : "",
     ].join("");
     const cover = Mly.grid.thumb(image);
@@ -712,7 +713,7 @@
       "<p class=\"desc\">" + esc(manga.description || "") + "</p>";
     let right;
     if (frame.loading && !chapters.length) right = '<div class="empty"><h2>Caricamento…</h2></div>';
-    else if (frame.error && !chapters.length) right = '<div class="empty"><p>' + esc(frame.error) + '</p><button type="button" class="text-btn" data-focus data-act="detail-refresh">Riprova</button></div>';
+    else if (frame.error && !chapters.length) right = '<div class="empty"><p>' + esc(frame.error) + '</p><div class="button-row"><button type="button" class="text-btn" data-focus data-act="detail-refresh">Riprova</button>' + (isChaturbate(frame.sourceId) ? '<button type="button" class="text-btn" data-focus data-act="cb-auth">Apri verifica o accesso</button>' : "") + "</div></div>";
     else if (!chapters.length) right = '<div class="empty"><h2>Nessun episodio</h2></div>';
     else {
       const oldest = epSortOf(frame) === "oldest";
@@ -1144,6 +1145,7 @@
       originalUrl: v.originalUrl || v.url,
       quality: v.quality || "",
       subtitles: (v.subtitles || []).filter((t) => t && t.file).map((t) => ({ file: t.file, label: t.label || "" })),
+      audios: (v.audios || []).filter((t) => t && (t.file || t.url)).map((t) => ({ file: t.file || t.url, label: t.label || "" })),
       headers: v.headers || {},
     }));
     if (!usable.length) { openDialog("Riproduzione", "Nessun flusso da riprodurre."); return; }
@@ -1255,6 +1257,7 @@
     }
     const usable = (videos || []).filter((v) => v && v.url).map((v) => ({
       url: v.url, originalUrl: v.originalUrl || v.url, quality: v.quality || "", headers: v.headers || {},
+      audios: (v.audios || []).filter((t) => t && (t.file || t.url)).map((t) => ({ file: t.file || t.url, label: t.label || "" })),
       subtitles: (v.subtitles || []).filter((t) => t && t.file).map((t) => ({ file: t.file, label: t.label || "" })),
     }));
     if (!usable.length) return;
@@ -1608,6 +1611,7 @@
       render();
       return;
     }
+    if (act === "cb-auth") { openChaturbate(); return; }
     if (act === "no-webview") {
       const src = frame ? sourceOf(frame.sourceId) : null;
       const url = frame && frame.link ? absUrl(src && src.baseUrl, frame.link) : (src && src.baseUrl) || "";
@@ -1847,6 +1851,41 @@
     }, delayMs == null ? 20000 : delayMs);
   }
 
+  function isChaturbate(sourceId) {
+    const src = sourceOf(sourceId);
+    return !!(src && /chaturbate/i.test((src.baseUrl || "") + " " + (src.name || "")));
+  }
+  function afterChaturbate() {
+    try { sessionStorage.removeItem("mly.cbReturn"); } catch (e) {}
+    const frame = top();
+    if (frame && frame.name === "source") loadSource(frame, false);
+    else if (frame && frame.name === "detail") refreshDetail(frame);
+  }
+  // La verifica (Yoti, anche col QR del telefono) e il login si fanno nella pagina
+  // del sito, dentro questa app: i cookie restano nel suo motore, non nel browser della TV.
+  function openChaturbate() {
+    Mly.memory.settings.siteCookies = true;
+    try { Mly.db.saveSettings(); } catch (e) {}
+    try { sessionStorage.setItem("mly.cbReturn", "1"); } catch (e) {}
+    const url = "https://chaturbate.com/";
+    if (window.tizen && tizen.application) {
+      location.assign(url);
+      return;
+    }
+    const popup = window.open(url, "mly-cb");
+    if (popup) {
+      const timer = setInterval(() => {
+        let gone = false;
+        try { gone = popup.closed; } catch (e) { gone = true; }
+        if (!gone) return;
+        clearInterval(timer);
+        afterChaturbate();
+      }, 800);
+      return;
+    }
+    location.assign(url);
+  }
+
   function start() {
     const rail = ["library", "updates", "history", "browse", "more"].map((id) => {
       const label = { library: "Libreria", updates: "Aggiornamenti", history: "Cronologia", browse: "Sfoglia", more: "Altro" }[id];
@@ -1863,6 +1902,12 @@
       }
     } catch (e) {}
     document.getElementById("app").addEventListener("click", onClick);
+    window.addEventListener("pageshow", () => {
+      let flag = "";
+      try { flag = sessionStorage.getItem("mly.cbReturn") || ""; } catch (e) {}
+      if (flag !== "1") return;
+      afterChaturbate();
+    });
     selectTab("library", false);
     scheduleAutoUpdate();
   }

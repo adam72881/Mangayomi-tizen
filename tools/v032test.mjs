@@ -31,7 +31,7 @@ await ev("Mly.ui.selectTab('browse', true); 1"); await sleep(300);
 await click('[data-act="browse"][data-tab="extensions"]');
 await waitFor("document.querySelectorAll('#stage [data-eid]').length>0", 30000);
 const extHidden = await ev(rows);
-ok("Estensioni nascoste: solo non-18+", extHidden.length >= 1 && extHidden.every(n => n === "AnimeWorld"), extHidden);
+ok("Estensioni nascoste: solo non-18+", extHidden.length >= 1 && extHidden.every(n => !/Chaturbate|Hypno|PMV|Hentai|Stripchat|Bonga|JAV|Gofile|Iwara|Rule34|Link universale/i.test(n)), extHidden);
 ok("pill Sorgenti/Estensioni/Migra", (await ev("[...document.querySelectorAll('#stage .pill')].map(p=>p.textContent).join('|')")) === "Sorgenti|Estensioni|Migra");
 for (let i = 0; i < 5; i++) { await key(48); await sleep(150); }
 await sleep(200);

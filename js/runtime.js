@@ -95,12 +95,17 @@
   // Siti per cui la richiesta con i cookie fallisce (es. CORS con "*"): lì si torna a "omit".
   const noCookieHosts = {};
   function hostOf(u) { try { return new URL(u).host; } catch (e) { return ""; } }
+  // Chaturbate tiene la verifica e il login in cookie SameSite=None. Se una
+  // richiesta fallisce non si passa a "omit": senza quei cookie l'elenco non arriva.
+  function keepCookies(url) {
+    return /(^|\.)chaturbate\.com$/i.test(hostOf(url));
+  }
 
   async function http(method, url, headers, body, options) {
     const follow = !options || options.followRedirects !== false;
     const split = splitHeaders(headers);
     if (split.stripped.length) callState.stripped.push(...split.stripped);
-    const withCookies = !!(Mly.memory && Mly.memory.settings && Mly.memory.settings.siteCookies) && !noCookieHosts[hostOf(url)];
+    const withCookies = (keepCookies(url) || !!(Mly.memory && Mly.memory.settings && Mly.memory.settings.siteCookies)) && !noCookieHosts[hostOf(url)];
     const init = { method, headers: split.ok, redirect: follow ? "follow" : "manual", credentials: withCookies ? "include" : "omit" };
     if (method !== "GET" && method !== "HEAD" && body != null) {
       const ctypeKey = Object.keys(split.ok).find((k) => k.toLowerCase() === "content-type");
@@ -122,7 +127,7 @@
       try {
         response = await fetch(url, init);
       } catch (first) {
-        if (!withCookies || (first && first.name === "AbortError")) throw first;
+        if (!withCookies || keepCookies(url) || (first && first.name === "AbortError")) throw first;
         // Con i cookie la richiesta è stata rifiutata: si riprova come prima, senza cookie.
         noCookieHosts[hostOf(url)] = true;
         init.credentials = "omit";
