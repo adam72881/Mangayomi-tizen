@@ -55,6 +55,83 @@
   let video = null;
   let frame = null;
   let usingAv = false;
+
+  // Referer, Origin e Cookie il browser della TV non li manda. Il lettore
+  // Samsung sì, con setStreamingProperty.
+  function needsNativeHeaders(chosen) {
+    const h = chosen && chosen.headers;
+    if (!h) return false;
+    return Object.keys(h).some((k) => /^(referer|referrer|origin|cookie|cookie2)$/i.test(k) && h[k]);
+  }
+
+  function setAvPlane(on) {
+    document.documentElement.classList.toggle("av-live", !!on);
+  }
+
+  function applyAvHeaders(av, chosen) {
+    const h = (chosen && chosen.headers) || {};
+    const ua = h["User-Agent"] || h["user-agent"] || (navigator.userAgent || "Mozilla/5.0");
+    const lines = [];
+    Object.keys(h).forEach((k) => {
+      if (!h[k] || /^user-agent$/i.test(k)) return;
+      lines.push(k + ": " + String(h[k]).replace(/[\r\n]+/g, " "));
+    });
+    try { av.setStreamingProperty("USER_AGENT", ua); } catch (e) {}
+    if (lines.length) {
+      const block = lines.join("\r\n") + "\r\n";
+      let sent = false;
+      // Samsung: CUSTOM_MESSAGE è per le impostazioni del motore di streaming.
+      // Da Tizen 6 un nome fuori enum lancia TypeMismatchError: in quel caso
+      // gli stessi header vanno in coda allo User-Agent.
+      try { av.setStreamingProperty("CUSTOM_MESSAGE", block); sent = true; } catch (e) {}
+      if (!sent) {
+        try { av.setStreamingProperty("USER_AGENT", ua + "\r\n" + block); } catch (e2) {}
+      }
+    }
+    const cookie = h.Cookie || h.cookie;
+    if (cookie) {
+      try { av.setStreamingProperty("COOKIE", String(cookie)); } catch (e) {}
+    }
+    try { av.setStreamingProperty("ADAPTIVE_INFO", "STARTBITRATE=HIGHEST"); } catch (e) {}
+  }
+
+  function playWithAv(chosen, startMs) {
+    const av = window.webapis && window.webapis.avplay;
+    if (!av || !chosen || !chosen.url) {
+      showError("hls.js non ha aperto la playlist e il lettore Samsung non è disponibile.");
+      return;
+    }
+    if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
+    usingAv = true;
+    setAvPlane(true);
+    if (video) {
+      try { video.pause(); } catch (e) {}
+      video.removeAttribute("src");
+      try { video.load(); } catch (e) {}
+    }
+    try {
+      av.open(chosen.url);
+      try { av.setDisplayRect(0, 0, 1920, 1080); } catch (e) {}
+      applyAvHeaders(av, chosen);
+      av.setListener({
+        onbufferingstart: () => setWaiting(true),
+        onbufferingcomplete: () => { played = true; setWaiting(false); clearError(); },
+        onstreamcompleted: () => onEnded(),
+        onerror: () => showError("Il lettore Samsung non ha aperto la diretta. Referer e Origin gli sono stati chiesti, ma il CDN li ha rifiutati."),
+      });
+      av.prepareAsync(() => {
+        if (startMs > 3000) { try { av.seekTo(startMs); } catch (e) {} }
+        try { av.play(); } catch (e) {}
+        played = true;
+        setWaiting(false);
+        clearError();
+      }, () => showError("Il lettore Samsung non ha preparato la diretta."));
+    } catch (e) {
+      usingAv = false;
+      setAvPlane(false);
+      showError("Il lettore Samsung non ha aperto questo flusso.");
+    }
+  }
   let lastSave = 0;
   let qualityOpen = false;
   let qualityIndex = 0;
@@ -181,6 +258,7 @@
       try { window.webapis.avplay.stop(); window.webapis.avplay.close(); } catch (e) {}
     }
     usingAv = false;
+    setAvPlane(false);
     if (video) {
       video.pause();
       video.removeAttribute("src");
@@ -467,6 +545,14 @@
       });
       hls.on(window.Hls.Events.ERROR, (_, data) => {
         if (!data || !data.fatal) return;
+        // hls.js non può mandare Referer e Origin. Se il CDN li vuole, si passa
+        // al lettore Samsung, che li imposta lui. Chaturbate e SOOP, che partono
+        // con hls.js, non arrivano qui.
+        if (!usingAv && !chosen._avTried && needsNativeHeaders(chosen) && window.webapis && window.webapis.avplay) {
+          chosen._avTried = true;
+          playWithAv(chosen, startMs);
+          return;
+        }
         showError("Riproduzione HLS non riuscita (" + data.type + "). " + headerNote());
       });
       hls.attachMedia(video);

@@ -2,7 +2,7 @@
    Library, Updates, History, Browse (Sources, Extensions, Migrate), More. */
 (function () {
   const Mly = (window.Mly = window.Mly || {});
-  const APP_VERSION = "0.3.10";
+  const APP_VERSION = "0.3.11";
   const STATUS = ["In corso", "Completato", "In pausa", "Cancellato", "Pubblicazione terminata"];
   const root = {
     tab: "library",
@@ -613,7 +613,7 @@
   }
 
   function renderAbout() {
-    return screen("about", "Informazioni", '<div class="prose"><p>Mangayomi per TV Samsung. Libreria anime, estensioni e lettore, con la stessa API delle estensioni di Mangayomi.</p><p>Versione ' + APP_VERSION + '</p><p>Questa TV non ha una WebView separata: Cookie, Referer e User-Agent non si impostano dalle estensioni. Per Chaturbate, «Accesso» apre la pagina del sito in questa app: la verifica dell\'età o il login restano salvati. Non si aggirano.</p><p>La riproduzione parte alla qualità più alta. Per HLS si usa la variante più alta, non Auto.</p><p>Le estensioni arrivano dai repository indicati in Altro › Sfoglia.</p></div>', "");
+    return screen("about", "Informazioni", '<div class="prose"><p>Mangayomi per TV Samsung. Libreria anime, estensioni e lettore, con la stessa API delle estensioni di Mangayomi.</p><p>Versione ' + APP_VERSION + '</p><p>Questa TV non ha una WebView separata: Cookie, Referer e User-Agent non si impostano dalle estensioni. Per Chaturbate, «Accesso» apre la pagina del sito in questa app: la verifica dell\'età o il login restano salvati. Non si aggirano.</p><p>La riproduzione parte alla qualità più alta. Per HLS si usa la variante più alta, non Auto. Se la playlist rifiuta la richiesta senza Referer o Origin, dopo hls.js parte il lettore Samsung, che quegli header li può inviare.</p><p>Le estensioni arrivano dai repository indicati in Altro › Sfoglia.</p></div>', "");
   }
 
   function renderPlayerSettings() {
