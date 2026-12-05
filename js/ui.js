@@ -2,6 +2,7 @@
    Library, Updates, History, Browse (Sources, Extensions, Migrate), More. */
 (function () {
   const Mly = (window.Mly = window.Mly || {});
+  const APP_VERSION = "0.3.10";
   const STATUS = ["In corso", "Completato", "In pausa", "Cancellato", "Pubblicazione terminata"];
   const root = {
     tab: "library",
@@ -535,7 +536,7 @@
       ["stats", "Statistiche"],
       ["about", "Informazioni"],
     ];
-    const body = '<div class="rows">' + rows.map((r, i) => (
+    const body = '<p class="lead">Versione ' + APP_VERSION + '</p><div class="rows">' + rows.map((r, i) => (
       '<button type="button" class="row-main" data-focus' + (i === 0 ? " data-autofocus" : "") + ' data-act="push" data-screen="' + r[0] + '"><span class="row-title">' + r[1] + "</span></button>"
     )).join("") + "</div>";
     return screen("more", "Altro", body, "");
@@ -612,7 +613,7 @@
   }
 
   function renderAbout() {
-    return screen("about", "Informazioni", '<div class="prose"><p>Mangayomi per TV Samsung. Libreria anime, estensioni e lettore, con la stessa API delle estensioni di Mangayomi.</p><p>Versione 0.3.9</p><p>Questa TV non ha una WebView separata: Cookie, Referer e User-Agent non si impostano dalle estensioni. Per Chaturbate, «Accesso» apre la pagina del sito in questa app: la verifica dell\'età o il login restano salvati. Non si aggirano.</p><p>La riproduzione parte alla qualità più alta. Per HLS si usa la variante più alta, non Auto.</p><p>Le estensioni arrivano dai repository indicati in Altro › Sfoglia.</p></div>', "");
+    return screen("about", "Informazioni", '<div class="prose"><p>Mangayomi per TV Samsung. Libreria anime, estensioni e lettore, con la stessa API delle estensioni di Mangayomi.</p><p>Versione ' + APP_VERSION + '</p><p>Questa TV non ha una WebView separata: Cookie, Referer e User-Agent non si impostano dalle estensioni. Per Chaturbate, «Accesso» apre la pagina del sito in questa app: la verifica dell\'età o il login restano salvati. Non si aggirano.</p><p>La riproduzione parte alla qualità più alta. Per HLS si usa la variante più alta, non Auto.</p><p>Le estensioni arrivano dai repository indicati in Altro › Sfoglia.</p></div>', "");
   }
 
   function renderPlayerSettings() {
@@ -666,7 +667,7 @@
       body += '<p class="query-line">Ricerca: ' + esc(parts.join(" · ") || "tutti i risultati") + "</p>";
     }
     if (frame.loading) body += '<div class="empty"><h2>Caricamento…</h2></div>';
-    else if (frame.error) body += '<div class="empty"><h2>Impossibile caricare la sorgente</h2><p>' + esc(frame.error) + '</p><div class="button-row"><button type="button" class="primary" data-focus data-fid="src-retry" data-autofocus data-act="src-retry">Riprova</button>' + (isChaturbate(frame.sourceId) && /verifica|età|eta|webview|browser|pagina|accesso/i.test(frame.error) ? '<button type="button" class="primary" data-focus data-fid="src-auth" data-act="cb-auth">Apri verifica o accesso</button>' : "") + "</div></div>";
+    else if (frame.error) body += '<div class="empty"><h2>Impossibile caricare la sorgente</h2><p>' + esc(frame.error) + '</p>' + accessButtons(frame.sourceId, frame.error, true) + '<p class="row-meta">Versione ' + APP_VERSION + "</p></div>";
     else if (!frame.items.length) body += '<div class="empty"><h2>Nessun risultato</h2></div>';
     else {
       body += '<div id="grid-source" class="vgrid-host" data-mount="source" data-focus data-grid="1" data-fid="grid-source" data-up="' + (frame.tab === "search" ? "src-search" : "src-tab-" + frame.tab) + '" data-autofocus tabindex="0"></div>';
@@ -713,7 +714,7 @@
       "<p class=\"desc\">" + esc(manga.description || "") + "</p>";
     let right;
     if (frame.loading && !chapters.length) right = '<div class="empty"><h2>Caricamento…</h2></div>';
-    else if (frame.error && !chapters.length) right = '<div class="empty"><p>' + esc(frame.error) + '</p><div class="button-row"><button type="button" class="text-btn" data-focus data-act="detail-refresh">Riprova</button>' + (isChaturbate(frame.sourceId) ? '<button type="button" class="text-btn" data-focus data-act="cb-auth">Apri verifica o accesso</button>' : "") + "</div></div>";
+    else if (frame.error && !chapters.length) right = '<div class="empty"><p>' + esc(frame.error) + "</p>" + accessButtons(frame.sourceId, frame.error, false) + '<p class="row-meta">Versione ' + APP_VERSION + "</p></div>";
     else if (!chapters.length) right = '<div class="empty"><h2>Nessun episodio</h2></div>';
     else {
       const oldest = epSortOf(frame) === "oldest";
@@ -1613,6 +1614,7 @@
     }
     if (act === "cb-auth") { openChaturbate(); return; }
     if (act === "no-webview") {
+      if (frame && (isChaturbate(frame.sourceId) || /chaturbate/i.test(frame.error || ""))) { openChaturbate(); return; }
       const src = frame ? sourceOf(frame.sourceId) : null;
       const url = frame && frame.link ? absUrl(src && src.baseUrl, frame.link) : (src && src.baseUrl) || "";
       const fallback = () => openDialog("Nessuna WebView", "Questa TV non ha WebView. Apri la pagina da telefono o computer" + (url ? ": " + url : "."));
@@ -1854,6 +1856,24 @@
   function isChaturbate(sourceId) {
     const src = sourceOf(sourceId);
     return !!(src && /chaturbate/i.test((src.baseUrl || "") + " " + (src.name || "")));
+  }
+  function asksAccess(error) {
+    return /verifica|età|eta\b|yoti|webview|browser|accesso|login|controllo/i.test(error || "");
+  }
+  function showAccesso(sourceId, error) {
+    const err = error || "";
+    if (!asksAccess(err)) return false;
+    return isChaturbate(sourceId) || /chaturbate/i.test(err);
+  }
+  // Accesso è il primo pulsante e ha il focus: OK del telecomando lo apre.
+  // Apre la pagina dentro questa app, così i cookie restano quelli dell'estensione.
+  function accessButtons(sourceId, error, retryFid) {
+    const retry = '<button type="button" class="primary" data-focus data-fid="' + (retryFid ? "src-retry" : "detail-refresh") + '" data-act="' + (retryFid ? "src-retry" : "detail-refresh") + '">Riprova</button>';
+    if (!showAccesso(sourceId, error)) {
+      return '<div class="button-row">' + retry.replace("<button ", "<button data-autofocus ") + "</div>";
+    }
+    const go = '<button type="button" class="primary" data-focus data-fid="src-auth" data-autofocus data-act="cb-auth">Accesso</button>';
+    return '<div class="button-row">' + go + retry + "</div>";
   }
   function afterChaturbate() {
     try { sessionStorage.removeItem("mly.cbReturn"); } catch (e) {}

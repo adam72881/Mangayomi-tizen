@@ -150,7 +150,7 @@ ok("Altro › Lettore: l'interruttore AVPlay cambia e si salva", await ev("Mly.m
 await click('[data-act="toggle-av"]'); await sleep(200);
 await key(10009); await sleep(300);
 await click('[data-act="push"][data-screen="about"]'); await sleep(300);
-ok("Altro › Informazioni: versione 0.3.9", /0\.3\.9/.test(await ev("document.querySelector('.screen').innerText")));
+ok("Altro › Informazioni: versione 0.3.10", /0\.3\.10/.test(await ev("document.querySelector('.screen').innerText")));
 // Issue #13: in inglese tutta la pagina Informazioni è tradotta
 await ev("Mly.memory.settings.lang='en'; Mly.i18n.start(); 1"); await sleep(300);
 const aboutEn = await ev("document.querySelector('.screen .prose').innerText");
@@ -203,6 +203,8 @@ const t1 = await ev("Number(localStorage.getItem('mly.lastAutoUpdate'))");
 ok("aggiornamento automatico: parte da solo con la Libreria non vuota", t1 > 0, t1);
 await ev("Mly.ui.scheduleAutoUpdate(50); 1"); await sleep(400);
 ok("aggiornamento automatico: non riparte prima di 6 ore", await ev("Number(localStorage.getItem('mly.lastAutoUpdate'))") === t1);
+await ev("Mly.ui.selectTab('more', true); 1"); await sleep(200);
+ok("Altro mostra la versione in cima", /Versione 0\.3\.10/.test(await ev("document.querySelector('#stage').innerText")));
 await waitFor("!document.querySelector('.rail-btn') || true", 1000);
 await ev(`(()=>{ Mly.memory.library=Mly.memory.library.filter(m=>m.link!=='/badge'); delete Mly.memory.progress['${awId}|/badge']; Mly.memory.updates=Mly.memory.updates.filter(u=>u.seriesLink!=='/badge'); Mly.db.saveLibrary(); localStorage.removeItem('mly.lastAutoUpdate'); return 1 })()`);
 console.log(results.join("\n"));
