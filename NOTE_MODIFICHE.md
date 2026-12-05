@@ -2,7 +2,12 @@
 
 Questo è l'unico file con le modifiche di ogni versione e lo stato attuale. `docs/STATO_E_PIANO.md` resta come diario storico dei primi passi (ambiente, firma, installazione).
 
-## Stato attuale (v0.3.10)
+## Stato attuale (v0.3.11)
+
+- PandaTV: se hls.js prende 403 perché la playlist vuole Referer o Origin, parte AVPlay. Quegli header vanno con `CUSTOM_MESSAGE`; se Tizen 6 lo rifiuta, in coda a `USER_AGENT`. Il fondo del lettore diventa trasparente così si vede il piano video. Serve PandaTV 1.0.1, che sulla TV non scarica più il master nel browser.
+- Chaturbate e SOOP restano su hls.js finché la playlist si apre.
+
+## Stato precedente (v0.3.10)
 
 - In Altro e sulla schermata d'errore si legge la versione dell'app.
 - Se Chaturbate chiede la verifica o l'accesso, accanto a Riprova c'è «Accesso» (focus iniziale). Apre la pagina dentro l'app e salva la sessione. Anche «Web», su questa sorgente, fa la stessa cosa.
