@@ -2,7 +2,7 @@
    Library, Updates, History, Browse (Sources, Extensions, Migrate), More. */
 (function () {
   const Mly = (window.Mly = window.Mly || {});
-  const APP_VERSION = "0.3.12";
+  const APP_VERSION = "0.3.13";
   Mly.version = APP_VERSION;
   const STATUS = ["In corso", "Completato", "In pausa", "Cancellato", "Pubblicazione terminata"];
   const root = {
@@ -1192,6 +1192,7 @@
     paintDialog();
   }
   function exitApp() {
+    try { if (Mly.db && Mly.db.flush) Mly.db.flush(); } catch (e) {}
     try {
       if (window.tizen && tizen.application) { tizen.application.getCurrentApplication().exit(); return; }
     } catch (e) {}
@@ -1849,6 +1850,7 @@
         const last = Number(localStorage.getItem("mly.lastAutoUpdate")) || 0;
         if (Date.now() - last < 6 * 3600 * 1000) return;
         localStorage.setItem("mly.lastAutoUpdate", String(Date.now()));
+        try { Mly.db.saveSettings(); } catch (e) {}
       } catch (e) { return; }
       checkUpdates({ auto: true });
     }, delayMs == null ? 20000 : delayMs);

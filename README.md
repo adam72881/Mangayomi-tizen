@@ -45,7 +45,7 @@ Search and typed settings use an on-screen keyboard. Letter keys from a USB keyb
 
 ## What is saved
 
-Extension source is stored in `localStorage` and IndexedDB. Library, history, updates, watch progress, and source settings are stored on the TV. Nothing is sent to a server of this app.
+Library, history, watch progress, settings and installed extensions are stored in the app's private files on the TV (`wgt-private`), so they are still there after the app is closed. A copy stays in local storage when it fits. Nothing is sent to a server of this app.
 
 New episodes show under **Updates** after **Check for updates**. The first time a title is saved, the episodes already on the site are remembered, so they are not all listed as new.
 

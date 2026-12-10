@@ -204,7 +204,7 @@ ok("aggiornamento automatico: parte da solo con la Libreria non vuota", t1 > 0, 
 await ev("Mly.ui.scheduleAutoUpdate(50); 1"); await sleep(400);
 ok("aggiornamento automatico: non riparte prima di 6 ore", await ev("Number(localStorage.getItem('mly.lastAutoUpdate'))") === t1);
 await ev("Mly.ui.selectTab('more', true); 1"); await sleep(200);
-ok("Altro mostra la versione in cima", /Versione 0\.3\.10/.test(await ev("document.querySelector('#stage').innerText")));
+ok("Altro mostra la versione in cima", /Versione 0\.3\.13/.test(await ev("document.querySelector('#stage').innerText")));
 await waitFor("!document.querySelector('.rail-btn') || true", 1000);
 await ev(`(()=>{ Mly.memory.library=Mly.memory.library.filter(m=>m.link!=='/badge'); delete Mly.memory.progress['${awId}|/badge']; Mly.memory.updates=Mly.memory.updates.filter(u=>u.seriesLink!=='/badge'); Mly.db.saveLibrary(); localStorage.removeItem('mly.lastAutoUpdate'); return 1 })()`);
 console.log(results.join("\n"));
