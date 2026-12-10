@@ -6,7 +6,7 @@ Questo è l'unico file con le modifiche di ogni versione e lo stato attuale. `do
 
 - Samsung, FAQ «Application Testing» domanda 25: sulla TV si installa solo il `.wgt`. Il `.tpk` nativo non parte, né con certificato pubblico né Partner. Un servizio C/libcurl e una WebView EWebKit non sono installabili sulla UE75DU8070 (Tizen 8.0, solo web). Il pacchetto ibrido del profilo mobile non è un pacchetto TV.
 - Quello che il `.wgt` può fare, come il telefono nello stesso motore: **Web** apre il sito in questa app. Cloudflare, l'età e il login girano lì. I cookie e lo User-Agent restano quelli delle richieste dopo (`credentials: include`). Non si apre più Samsung Internet, che teneva i cookie per sé.
-- Le GET che chiedono Cookie, Referer, Origin o User-Agent partono dal download della TV, che quegli header li accetta (`DownloadRequest.httpHeader`, esempio ufficiale con Cookie). È il client HTTP del `.wgt`, non un proxy. Senza quell'API resta fetch.
+- Prima parla fetch, con i cookie del motore (`credentials: include`) e lo stesso User-Agent della pagina aperta con Web. Se la risposta è un rifiuto e la sorgente aveva chiesto Referer, Origin o Cookie, la GET la rifà il download della TV (`DownloadRequest.httpHeader`). Non è un proxy. Lo User-Agent da solo non sposta la richiesta: è già quello del motore, quello a cui è legato `cf_clearance`.
 - Gofile: il token si calcola solo dentro una pagina la cui origine è gofile.io, e la pagina vieta l'iframe. Senza una WebView in cui iniettare lo script, la cartella non si legge. Il token non si falsifica.
 
 ## Stato precedente (v0.3.14)

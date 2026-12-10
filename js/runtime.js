@@ -106,12 +106,6 @@
     const follow = !options || options.followRedirects !== false;
     const split = splitHeaders(headers);
     if (split.stripped.length) callState.stripped.push(...split.stripped);
-    // Header che fetch non può impostare: li manda subito il download della TV.
-    // I cookie del motore (controllo fatto con Web) restano su fetch, con credentials.
-    if (split.stripped.length && (method === "GET" || method === "HEAD")) {
-      const direct = await nativeGet(url, headers);
-      if (direct) return direct;
-    }
     const withCookies = (keepCookies(url) || !!(Mly.memory && Mly.memory.settings && Mly.memory.settings.siteCookies)) && !noCookieHosts[hostOf(url)];
     const init = { method, headers: split.ok, redirect: follow ? "follow" : "manual", credentials: withCookies ? "include" : "omit" };
     if (method !== "GET" && method !== "HEAD" && body != null) {
@@ -143,7 +137,7 @@
     } catch (e) {
       clearTimeout(timer);
       // fetch non legge la risposta (CORS o rete). La GET nativa non ha quel limite.
-      if (!(e && e.name === "AbortError") && (method === "GET" || method === "HEAD")) {
+      if (!(e && e.name === "AbortError") && wantsNative(headers)) {
         const again = await nativeGet(url, headers);
         if (again) return again;
       }
@@ -159,7 +153,7 @@
     if (response.type === "opaqueredirect") status = status || 302;
     const text = response.type === "opaqueredirect" ? "" : await response.text();
     // Header tolti e rifiuto: il download nativo li rimanda. Se non c'è, resta questa risposta.
-    if (split.stripped.length && status >= 400 && (method === "GET" || method === "HEAD")) {
+    if (status >= 400 && wantsNative(headers)) {
       const again = await nativeGet(url, headers);
       if (again) return again;
     }
@@ -178,6 +172,14 @@
       statusCode: status,
       request: { method, url, headers: sent || {}, followRedirects: follow },
     };
+  }
+
+  // User-Agent lo mette già il motore, ed è lo stesso della pagina aperta con Web
+  // (cf_clearance è legato a quello). Referer, Origin e Cookie fetch non li manda:
+  // solo in quel caso, se la risposta manca, li invia il download della TV.
+  function wantsNative(headers) {
+    if (!headers) return false;
+    return Object.keys(headers).some((k) => /^(referer|referrer|origin|cookie|cookie2)$/i.test(k) && headers[k]);
   }
 
   function headerFields(headers) {
