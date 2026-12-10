@@ -2,7 +2,7 @@
    Library, Updates, History, Browse (Sources, Extensions, Migrate), More. */
 (function () {
   const Mly = (window.Mly = window.Mly || {});
-  const APP_VERSION = "0.3.14";
+  const APP_VERSION = "0.3.15";
   Mly.version = APP_VERSION;
   const STATUS = ["In corso", "Completato", "In pausa", "Cancellato", "Pubblicazione terminata"];
   const root = {
@@ -614,7 +614,7 @@
   }
 
   function renderAbout() {
-    return screen("about", "Informazioni", '<div class="prose"><p>Mangayomi per TV Samsung. Libreria anime, estensioni e lettore, con la stessa API delle estensioni di Mangayomi.</p><p>Versione ' + APP_VERSION + '</p><p>fetch non imposta Cookie, Referer e User-Agent. Se la pagina non si legge, la GET si riprova col download della TV, che quegli header li manda. Gli script della WebView girano sulla pagina scaricata, con lo stesso ponte di Mangayomi. Un token che il sito accetta solo dalla propria origine non si falsifica. Per Chaturbate, «Accesso» apre la pagina in questa app: verifica dell\'età e login restano salvati. Non si aggirano.</p><p>La riproduzione parte alla qualità più alta. Per HLS si usa la variante più alta, non Auto. PandaTV parte sul lettore Samsung. Un file che chiede Referer e non parte nel browser passa al lettore Samsung, che può inviarlo.</p><p>Le estensioni arrivano dai repository indicati in Altro › Sfoglia.</p></div>', "");
+    return screen("about", "Informazioni", '<div class="prose"><p>Mangayomi per TV Samsung. Libreria anime, estensioni e lettore, con la stessa API delle estensioni di Mangayomi.</p><p>Versione ' + APP_VERSION + '</p><p>Web apre il sito in questa app, come la WebView del telefono: il controllo del browser si fa lì e i cookie restano. fetch non imposta Cookie, Referer, Origin e User-Agent: quelle GET le fa il download della TV. Gli script girano sulla pagina scaricata. Un token che esiste solo sull\'origine del sito (Gofile) da qui non si ottiene: la TV non installa un pacchetto nativo.</p><p>La riproduzione parte alla qualità più alta. Per HLS si usa la variante più alta, non Auto. PandaTV parte sul lettore Samsung. Un file che chiede Referer e non parte nel browser passa al lettore Samsung.</p><p>Le estensioni arrivano dai repository indicati in Altro › Sfoglia.</p></div>', "");
   }
 
   function renderPlayerSettings() {
@@ -657,8 +657,7 @@
     const tabs = '<div class="pills"><button type="button" class="pill' + (frame.tab === "popular" ? " is-on" : "") + '" data-focus data-fid="src-tab-popular" data-down="grid-source"' + (frame.tab === "popular" ? " data-autofocus" : "") + ' data-act="src-tab" data-tab="popular">Popolari</button>' +
       (frame.supportsLatest !== false ? '<button type="button" class="pill' + (frame.tab === "latest" ? " is-on" : "") + '" data-focus data-fid="src-tab-latest" data-down="grid-source"' + (frame.tab === "latest" ? " data-autofocus" : "") + ' data-act="src-tab" data-tab="latest">Ultimi</button>' : "") +
       "</div>";
-    const cb = isChaturbate(frame.sourceId);
-    const tools = '<div class="top-actions"><button type="button" class="text-btn" data-focus data-fid="src-search" data-act="src-search">Cerca</button><button type="button" class="text-btn" data-focus data-fid="src-filter" data-act="src-filter">Filtri</button><button type="button" class="text-btn" data-focus data-act="open-prefs" data-id="' + esc(frame.sourceId) + '">Impostazioni</button><button type="button" class="text-btn" data-focus data-act="' + (cb ? "cb-auth" : "no-webview") + '">' + (cb ? "Accesso" : "Web") + "</button></div>";
+    const tools = '<div class="top-actions"><button type="button" class="text-btn" data-focus data-fid="src-search" data-act="src-search">Cerca</button><button type="button" class="text-btn" data-focus data-fid="src-filter" data-act="src-filter">Filtri</button><button type="button" class="text-btn" data-focus data-act="open-prefs" data-id="' + esc(frame.sourceId) + '">Impostazioni</button><button type="button" class="text-btn" data-focus data-act="cb-auth">Web</button></div>';
     let body = tabs;
     if (frame.tab === "search") {
       const parts = [];
@@ -703,7 +702,7 @@
     const actions = [
       act("toggle-lib", inLib ? "In libreria" : "Aggiungi alla libreria", inLib ? DICON.heartOn : DICON.heart, "detail-lib"),
       inLib ? act("detail-cats", "Categorie", DICON.label, "detail-cats") : "",
-      act(isChaturbate(frame.sourceId) ? "cb-auth" : "no-webview", isChaturbate(frame.sourceId) ? "Accesso" : "Web", DICON.web, "detail-web"),
+      act("cb-auth", "Web", DICON.web, "detail-web"),
       inLib ? act("detail-migrate", "Migra", DICON.migrate, "detail-migrate") : "",
     ].join("");
     const cover = Mly.grid.thumb(image);
@@ -1614,20 +1613,7 @@
       render();
       return;
     }
-    if (act === "cb-auth") { openChaturbate(); return; }
-    if (act === "no-webview") {
-      if (frame && (isChaturbate(frame.sourceId) || /chaturbate/i.test(frame.error || ""))) { openChaturbate(); return; }
-      const src = frame ? sourceOf(frame.sourceId) : null;
-      const url = frame && frame.link ? absUrl(src && src.baseUrl, frame.link) : (src && src.baseUrl) || "";
-      const fallback = () => openDialog("Nessuna WebView", "Questa TV non ha WebView. Apri la pagina da telefono o computer" + (url ? ": " + url : "."));
-      // Sulla TV la pagina si apre nel browser di sistema (Samsung Internet). Serve solo a
-      // vederla: il login fatto lì resta nel browser e non sblocca le estensioni.
-      if (!url || !/^https?:/i.test(url) || !(window.tizen && tizen.application && tizen.ApplicationControl)) { fallback(); return; }
-      try {
-        tizen.application.launchAppControl(new tizen.ApplicationControl("http://tizen.org/appcontrol/operation/view", url, null, null, null), null, () => {}, fallback);
-      } catch (e) { fallback(); }
-      return;
-    }
+    if (act === "cb-auth" || act === "no-webview") { openSite(frame); return; }
     if (act === "mig-title") { root.migrate.entryId = el.dataset.id; root.migrate.step = 1; render(); return; }
     if (act === "mig-source") { root.migrate.sourceId = el.dataset.id; root.migrate.step = 2; runMigrateSearch(); return; }
     if (act === "close-dialog") { root.dialog = null; paintDialog(); return; }
@@ -1856,53 +1842,52 @@
     }, delayMs == null ? 20000 : delayMs);
   }
 
-  function isChaturbate(sourceId) {
-    const src = sourceOf(sourceId);
-    return !!(src && /chaturbate/i.test((src.baseUrl || "") + " " + (src.name || "")));
-  }
   function asksAccess(error) {
     return /verifica|età|eta\b|yoti|webview|browser|accesso|login|controllo/i.test(error || "");
   }
   function showAccesso(sourceId, error) {
-    const err = error || "";
-    if (!asksAccess(err)) return false;
-    return isChaturbate(sourceId) || /chaturbate/i.test(err);
+    return asksAccess(error || "");
   }
-  // Accesso è il primo pulsante e ha il focus: OK del telecomando lo apre.
-  // Apre la pagina dentro questa app, così i cookie restano quelli dell'estensione.
+  // Web è il primo pulsante: la pagina del sito si apre in questa app.
   function accessButtons(sourceId, error, retryFid) {
     const retry = '<button type="button" class="primary" data-focus data-fid="' + (retryFid ? "src-retry" : "detail-refresh") + '" data-act="' + (retryFid ? "src-retry" : "detail-refresh") + '">Riprova</button>';
     if (!showAccesso(sourceId, error)) {
       return '<div class="button-row">' + retry.replace("<button ", "<button data-autofocus ") + "</div>";
     }
-    const go = '<button type="button" class="primary" data-focus data-fid="src-auth" data-autofocus data-act="cb-auth">Accesso</button>';
+    const go = '<button type="button" class="primary" data-focus data-fid="src-auth" data-autofocus data-act="cb-auth">Web</button>';
     return '<div class="button-row">' + go + retry + "</div>";
   }
-  function afterChaturbate() {
-    try { sessionStorage.removeItem("mly.cbReturn"); } catch (e) {}
+  function afterSite() {
+    try { sessionStorage.removeItem("mly.siteReturn"); sessionStorage.removeItem("mly.cbReturn"); } catch (e) {}
     const frame = top();
     if (frame && frame.name === "source") loadSource(frame, false);
     else if (frame && frame.name === "detail") refreshDetail(frame);
   }
-  // La verifica (Yoti, anche col QR del telefono) e il login si fanno nella pagina
-  // del sito, dentro questa app: i cookie restano nel suo motore, non nel browser della TV.
-  function openChaturbate() {
+  // Come la WebView del telefono: la pagina è questo stesso motore.
+  // Il controllo (Cloudflare, età, login) gira lì. I cookie e lo User-Agent
+  // restano quelli delle richieste dopo, con credentials. Indietro torna all'app.
+  function openSite(frame) {
     Mly.memory.settings.siteCookies = true;
     try { Mly.db.saveSettings(); } catch (e) {}
-    try { sessionStorage.setItem("mly.cbReturn", "1"); } catch (e) {}
-    const url = "https://chaturbate.com/";
+    const src = frame ? sourceOf(frame.sourceId) : null;
+    const url = frame && frame.link ? absUrl(src && src.baseUrl, frame.link) : ((src && src.baseUrl) || "");
+    if (!url || !/^https?:/i.test(url)) {
+      openDialog("Web", "Questa schermata non ha un indirizzo da aprire.");
+      return;
+    }
+    try { sessionStorage.setItem("mly.siteReturn", "1"); } catch (e) {}
     if (window.tizen && tizen.application) {
       location.assign(url);
       return;
     }
-    const popup = window.open(url, "mly-cb");
+    const popup = window.open(url, "mly-sito");
     if (popup) {
       const timer = setInterval(() => {
         let gone = false;
         try { gone = popup.closed; } catch (e) { gone = true; }
         if (!gone) return;
         clearInterval(timer);
-        afterChaturbate();
+        afterSite();
       }, 800);
       return;
     }
@@ -1927,9 +1912,9 @@
     document.getElementById("app").addEventListener("click", onClick);
     window.addEventListener("pageshow", () => {
       let flag = "";
-      try { flag = sessionStorage.getItem("mly.cbReturn") || ""; } catch (e) {}
+      try { flag = sessionStorage.getItem("mly.siteReturn") || sessionStorage.getItem("mly.cbReturn") || ""; } catch (e) {}
       if (flag !== "1") return;
-      afterChaturbate();
+      afterSite();
     });
     selectTab("library", false);
     scheduleAutoUpdate();

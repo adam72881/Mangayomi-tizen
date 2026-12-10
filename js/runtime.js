@@ -43,13 +43,13 @@
   }
   function blockNote() {
     if (callState.issue === "cloudflare") {
-      return "Il sito ha risposto con un controllo del browser. Questa TV non ha WebView e non può impostare lo User-Agent, quindi il controllo non si può completare. L'app non lo aggira.";
+      return "Il sito ha risposto con un controllo del browser. Aprilo con Web: la pagina gira in questa app, il controllo si completa come sul telefono e i cookie restano. Poi Indietro e Riprova.";
     }
     if (callState.issue === "age") {
-      return "Il sito chiede una verifica dell'età. Questa TV non può aprire quella pagina né impostare il cookie richiesto. L'app non aggira la verifica dell'età.";
+      return "Il sito chiede la verifica dell'età. Aprilo con Web, completala nella pagina, poi Indietro e Riprova.";
     }
     if (callState.issue === "headers") {
-      return "Questa sorgente imposta " + [...new Set(callState.stripped)].join(", ") + ", che il browser della TV non può inviare. Accesso o riproduzione che richiedono Cookie, Referer o User-Agent non funzioneranno. L'app non aggira questo limite.";
+      return "Questa sorgente imposta " + [...new Set(callState.stripped)].join(", ") + ". Il browser della TV non li manda su fetch: li manda il download della TV, se c'è.";
     }
     return "";
   }
@@ -106,6 +106,12 @@
     const follow = !options || options.followRedirects !== false;
     const split = splitHeaders(headers);
     if (split.stripped.length) callState.stripped.push(...split.stripped);
+    // Header che fetch non può impostare: li manda subito il download della TV.
+    // I cookie del motore (controllo fatto con Web) restano su fetch, con credentials.
+    if (split.stripped.length && (method === "GET" || method === "HEAD")) {
+      const direct = await nativeGet(url, headers);
+      if (direct) return direct;
+    }
     const withCookies = (keepCookies(url) || !!(Mly.memory && Mly.memory.settings && Mly.memory.settings.siteCookies)) && !noCookieHosts[hostOf(url)];
     const init = { method, headers: split.ok, redirect: follow ? "follow" : "manual", credentials: withCookies ? "include" : "omit" };
     if (method !== "GET" && method !== "HEAD" && body != null) {
@@ -144,9 +150,8 @@
       noteIssue(callState.issue || "network");
       const why = e && e.name === "AbortError" ? "tempo scaduto" : "errore di rete";
       throw new Error(
-        "Impossibile caricare la pagina (" + why + "). L'app Tizen contatta il sito direttamente. " +
-        "Se il sito è giù, blocca questo dispositivo o chiede un controllo del browser, resta chiuso. " +
-        "L'app non aggira Cloudflare, anti-bot, paywall o verifiche dell'età.",
+        "Impossibile caricare la pagina (" + why + "). " +
+        "Se il sito chiede un controllo, aprilo con Web: la pagina gira in questa app e i cookie restano nel suo motore.",
       );
     }
     clearTimeout(timer);
@@ -320,9 +325,10 @@
 
   // Stesso contratto di Mangayomi: la pagina, gli script, e
   // window.flutter_inappwebview.callHandler('setResponse', testo).
-  // Non c'è un browser separato e non si apre localhost. Lo script gira sulla
-  // pagina scaricata, con l'origine dell'app: un token che il sito accetta
-  // solo dalla propria origine (Gofile) qui non nasce. Non si falsifica.
+  // Samsung non installa un .tpk sulla TV: niente WebView nativa e niente
+  // server su localhost. Lo script gira sulla pagina scaricata, origine
+  // dell'app. Il token di Gofile nasce solo su gofile.io e non si falsifica.
+  // Il controllo del browser si fa con Web, in questo stesso motore.
   function absUrl(base, input) {
     try { return new URL(String(input || ""), base).href; } catch (e) { return String(input || ""); }
   }
