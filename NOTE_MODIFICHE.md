@@ -2,7 +2,14 @@
 
 Questo è l'unico file con le modifiche di ogni versione e lo stato attuale. `docs/STATO_E_PIANO.md` resta come diario storico dei primi passi (ambiente, firma, installazione).
 
-## Stato attuale (v0.3.12)
+## Stato attuale (v0.3.13)
+
+- Libreria, cronologia, punto di visione, aggiornamenti, impostazioni, preferenze delle sorgenti e codice delle estensioni si scrivono in `wgt-private/mly` con `tizen.filesystem.openFile` e `close()` (che sincronizza il disco). Prima restavano in `localStorage`: la scrittura riusciva e i dati si vedevano finché l'app era aperta, ma alla chiusura Tizen uccide il processo prima del flush e alla riapertura non c'era più niente.
+- Due copie a turno: se l'app muore mentre scrive, resta l'ultima copia integra. Il codice delle estensioni non occupa più i 5 MB di `localStorage`.
+- Al primo avvio si importano i dati già presenti in `localStorage` o in IndexedDB (la libreria veniva scritta lì e non veniva più letta). Una libreria svuotata di proposito non viene ricostruita.
+- Versione 0.3.13 in `config.xml` e in Altro. Privilegi nuovi: `filesystem.read` e `filesystem.write`.
+
+## Stato precedente (v0.3.12)
 
 - PandaTV parte subito su AVPlay, senza passare da hls.js. Il browser della TV non può mandare Referer e Origin, e senza `$WEBAPIS/webapis/webapis.js` il ripiego della 0.3.11 non partiva: `window.webapis` non esisteva e restava il messaggio di hls.js. Ora lo script c'è, insieme al privilegio avplay. Se AVPlay fallisce, l'errore riporta il codice Samsung e una riga con versione, lettore e stato.
 - Le altre sorgenti restano su hls.js. Solo un errore di rete fatale, e solo se il video ha chiesto Referer, Origin o User-Agent, passa ad AVPlay.

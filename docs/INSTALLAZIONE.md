@@ -28,6 +28,7 @@ tizen install -n "<nome-pacchetto>.wgt" -s <IP-della-TV>:26101 -- .buildResult
 ```
 
 - L'app id `MgyLite01A.MangayomiLite` (in `config.xml`) deve restare uguale: così la TV aggiorna l'app invece di installarne una seconda.
+- Non disinstallare l'app prima di questo aggiornamento: la disinstallazione cancella i dati. Con lo stesso id, `tizen install` aggiorna e il primo avvio importa libreria e cronologia già presenti.
 - Per installare una versione **più vecchia** di quella presente, prima disinstalla quella sulla TV.
 - **Alternativa senza riga di comando:** [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) installa un `.wgt` firmato sulla TV in Developer mode.
 - Dopo un aggiornamento del firmware della TV, l'app installata così potrebbe dover essere reinstallata.
@@ -39,6 +40,7 @@ tizen install -n "<nome-pacchetto>.wgt" -s <IP-della-TV>:26101 -- .buildResult
 | `internet` | estensioni e video |
 | `tv.inputdevice` | tasti numerici del telecomando (0×5 per i contenuti per adulti) |
 | `unlimitedstorage` | libreria e codice delle estensioni |
+| `filesystem.read` / `filesystem.write` | salvataggio su disco della libreria, della cronologia e delle impostazioni (`wgt-private`). Senza questi due, alla chiusura dell'app Tizen perde i dati tenuti solo in `localStorage` |
 | `application.launch` | il pulsante «Web» apre la pagina nel browser della TV |
 | `avplay` (Samsung) | lettore Samsung AVPlay per MP4, se attivato nelle impostazioni |
 
