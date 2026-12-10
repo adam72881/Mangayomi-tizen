@@ -2,7 +2,14 @@
 
 Questo è l'unico file con le modifiche di ogni versione e lo stato attuale. `docs/STATO_E_PIANO.md` resta come diario storico dei primi passi (ambiente, firma, installazione).
 
-## Stato attuale (v0.3.13)
+## Stato attuale (v0.3.14)
+
+- Un file che chiede Referer, Origin o Cookie e non parte nel tag video passa al lettore Samsung, che quegli header li invia (`CUSTOM_MESSAGE`, altrimenti in coda allo User-Agent). Vale per gli MP4 di Erome. HLS resta su hls.js finché la playlist si apre; PandaTV parte ancora subito su AVPlay. Qualità più alta, niente Auto, lucchetto invariati.
+- Se fetch non legge la pagina, o risponde 403 dopo che Cookie, Referer, Origin o User-Agent sono stati tolti, la GET si riprova con `tizen.download` (privilegio `download`). È il client della TV, non un proxy. Manca su qualche dispositivo: allora resta la risposta di fetch.
+- `evaluateJavascriptViaWebview` esegue gli script sulla pagina scaricata e riceve `flutter_inappwebview.callHandler('setResponse', …)`. Non c'è un server su localhost. Lo script ha l'origine dell'app: Gofile accetta il token del sito solo se la richiesta nasce da gofile.io, e la pagina ha `X-Frame-Options: DENY`, quindi quel token non si ottiene e non si falsifica.
+- Versione 0.3.14 in `config.xml` e in Informazioni.
+
+## Stato precedente (v0.3.13)
 
 - Libreria, cronologia, punto di visione, aggiornamenti, impostazioni, preferenze delle sorgenti e codice delle estensioni si scrivono in `wgt-private/mly` con `tizen.filesystem.openFile` e `close()` (che sincronizza il disco). Prima restavano in `localStorage`: la scrittura riusciva e i dati si vedevano finché l'app era aperta, ma alla chiusura Tizen uccide il processo prima del flush e alla riapertura non c'era più niente.
 - Due copie a turno: se l'app muore mentre scrive, resta l'ultima copia integra. Il codice delle estensioni non occupa più i 5 MB di `localStorage`.

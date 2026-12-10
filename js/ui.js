@@ -2,7 +2,7 @@
    Library, Updates, History, Browse (Sources, Extensions, Migrate), More. */
 (function () {
   const Mly = (window.Mly = window.Mly || {});
-  const APP_VERSION = "0.3.13";
+  const APP_VERSION = "0.3.14";
   Mly.version = APP_VERSION;
   const STATUS = ["In corso", "Completato", "In pausa", "Cancellato", "Pubblicazione terminata"];
   const root = {
@@ -614,7 +614,7 @@
   }
 
   function renderAbout() {
-    return screen("about", "Informazioni", '<div class="prose"><p>Mangayomi per TV Samsung. Libreria anime, estensioni e lettore, con la stessa API delle estensioni di Mangayomi.</p><p>Versione ' + APP_VERSION + '</p><p>Questa TV non ha una WebView separata: Cookie, Referer e User-Agent non si impostano dalle estensioni. Per Chaturbate, «Accesso» apre la pagina del sito in questa app: la verifica dell\'età o il login restano salvati. Non si aggirano.</p><p>La riproduzione parte alla qualità più alta. Per HLS si usa la variante più alta, non Auto. PandaTV parte sul lettore Samsung, che può inviare Referer e Origin. Le altre sorgenti restano su hls.js finché la playlist si apre.</p><p>Le estensioni arrivano dai repository indicati in Altro › Sfoglia.</p></div>', "");
+    return screen("about", "Informazioni", '<div class="prose"><p>Mangayomi per TV Samsung. Libreria anime, estensioni e lettore, con la stessa API delle estensioni di Mangayomi.</p><p>Versione ' + APP_VERSION + '</p><p>fetch non imposta Cookie, Referer e User-Agent. Se la pagina non si legge, la GET si riprova col download della TV, che quegli header li manda. Gli script della WebView girano sulla pagina scaricata, con lo stesso ponte di Mangayomi. Un token che il sito accetta solo dalla propria origine non si falsifica. Per Chaturbate, «Accesso» apre la pagina in questa app: verifica dell\'età e login restano salvati. Non si aggirano.</p><p>La riproduzione parte alla qualità più alta. Per HLS si usa la variante più alta, non Auto. PandaTV parte sul lettore Samsung. Un file che chiede Referer e non parte nel browser passa al lettore Samsung, che può inviarlo.</p><p>Le estensioni arrivano dai repository indicati in Altro › Sfoglia.</p></div>', "");
   }
 
   function renderPlayerSettings() {

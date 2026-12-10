@@ -158,7 +158,7 @@
         onbufferingstart: () => setWaiting(true),
         onbufferingcomplete: () => { played = true; setWaiting(false); clearError(); },
         onstreamcompleted: () => onEnded(),
-        onerror: (eventType) => showError("Il lettore Samsung non ha aperto la diretta.\n" + appDiag("AVPlay", avCode(eventType) + " · " + mode)),
+        onerror: (eventType) => showError("Il lettore Samsung non ha aperto il flusso.\n" + appDiag("AVPlay", avCode(eventType) + " · " + mode)),
       });
       av.prepareAsync(() => {
         if (startMs > 3000) { try { av.seekTo(startMs); } catch (e) {} }
@@ -166,7 +166,7 @@
         played = true;
         setWaiting(false);
         clearError();
-      }, (err) => showError("Il lettore Samsung non ha preparato la diretta.\n" + appDiag("AVPlay", avCode(err) + " · " + mode)));
+      }, (err) => showError("Il lettore Samsung non ha preparato il flusso.\n" + appDiag("AVPlay", avCode(err) + " · " + mode)));
     } catch (e) {
       usingAv = false;
       setAvPlane(false);
@@ -544,6 +544,11 @@
     if (src.blob) hlsBlob = src.url;
     const useAv = Mly.memory.settings.useAvPlay && window.webapis && window.webapis.avplay && !/\.m3u8(\?|$)/i.test(url);
     if (useAv) {
+      // Con Referer, Origin o Cookie si usa lo stesso invio header della diretta.
+      if (hasStreamHeaders(chosen)) {
+        playWithAv(chosen, startMs);
+        return;
+      }
       usingAv = true;
       const av = window.webapis.avplay;
       try {
@@ -721,6 +726,13 @@
     video.addEventListener("seeked", paintChrome);
     video.addEventListener("error", () => {
       if (!video || !video.getAttribute("src")) return;
+      const chosen = frame && frame.videos && frame.videos[frame.videoIndex];
+      // Il tag video non manda Referer. Il file risponde 403: parte il lettore Samsung.
+      if (chosen && hasStreamHeaders(chosen) && !chosen._avTried && !usingAv && avReady()) {
+        chosen._avTried = true;
+        playWithAv(chosen, frame.resumeFrom || 0);
+        return;
+      }
       showError("Il video non è partito. " + headerNote());
     });
     const start = frame.startAt || 0;

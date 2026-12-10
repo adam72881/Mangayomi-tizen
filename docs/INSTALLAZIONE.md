@@ -42,9 +42,10 @@ tizen install -n "<nome-pacchetto>.wgt" -s <IP-della-TV>:26101 -- .buildResult
 | `unlimitedstorage` | libreria e codice delle estensioni |
 | `filesystem.read` / `filesystem.write` | salvataggio su disco della libreria, della cronologia e delle impostazioni (`wgt-private`). Senza questi due, alla chiusura dell'app Tizen perde i dati tenuti solo in `localStorage` |
 | `application.launch` | il pulsante «Web» apre la pagina nel browser della TV |
-| `avplay` (Samsung) | lettore Samsung AVPlay per MP4, se attivato nelle impostazioni |
+| `download` | GET delle estensioni quando fetch non può leggere la pagina o mandare Referer, Origin, Cookie o User-Agent |
+| `avplay` (Samsung) | lettore Samsung. Per gli MP4 se è attivo nelle impostazioni; anche quando un file chiede Referer e il tag video fallisce |
 
-Se un certificato pubblico rifiuta AVPlay, togli quella riga: la riproduzione usa comunque `<video>` e hls.js.
+Se un certificato pubblico rifiuta AVPlay o il download, togli quella riga: la riproduzione usa comunque `<video>` e hls.js, e le GET restano su fetch.
 
 ## Primo avvio
 
@@ -52,5 +53,5 @@ Se un certificato pubblico rifiuta AVPlay, togli quella riga: la riproduzione us
 - **Estensioni:** arrivano dai repository in Altro › Sfoglia. Di serie c'è `adam72881/mangayomi-anime-extensions`; se ne possono aggiungere altri (indirizzo di un `anime_index.json`).
 - **Contenuti per adulti:** sono nascosti. Si mostrano e nascondono premendo 0 cinque volte in 3 secondi.
 - **Limiti:**
-  - Tizen non ha WebView: le estensioni che richiedono login, controlli Cloudflare o header personalizzati non funzionano.
+  - Gli script delle estensioni girano sulla pagina scaricata, non in un browser con l'origine del sito. Gofile non dà il token fuori da gofile.io e non si falsifica. Cloudflare, paywall e verifica dell'età non si aggirano.
   - L'app non aggira protezioni, paywall o verifiche dell'età.
