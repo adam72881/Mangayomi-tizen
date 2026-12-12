@@ -73,6 +73,10 @@ img { display: block; }
 .detail-info { min-width: 0; display: flex; flex-direction: column; gap: 10px; padding-top: 6px; }
 .detail-info h1 { font-size: 38px; line-height: 1.15; max-height: 3.45em; overflow: hidden; }
 .detail-info .meta { margin: 0; font-size: 20px; }
+.detail-facts { margin: 2px 0 0; min-width: 0; color: #e6e0e9; font-size: 24px; line-height: 1.35; }
+.detail-facts p { margin: 0; }
+.fact-line { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fact-alt { margin-top: 4px; color: #cac4d0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .genres { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
 .genres span, .tag { background: #2b2930; color: #d0bcff; border: 3px solid transparent; border-radius: 999px; padding: 6px 16px; font-size: 18px; }
 .tag.is-focused { border-color: #d0bcff; background: #4a4458; color: #fff; }

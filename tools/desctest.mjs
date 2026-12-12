@@ -36,17 +36,25 @@ const ok = (name, cond, info) => { results.push((cond ? "PASS " : "FAIL ") + nam
 await send("Runtime.enable");
 await waitFor("window.Mly && Mly.ui && document.querySelector('.rail-btn')");
 
-const plot = "Tipo: TV\nStagione: Inverno 2026\nAudio: Giapponese\nTitolo alternativo: Eiyuu keiji\n\nUn giorno, mentre " + Array.from({ length: 80 }, (_, i) => "frase " + i).join(" ") + " FINE TRAMA.";
+const alt = "Il nome originale è lunghissimo e deve finire con l'ellissi sul divano ".repeat(6).trim();
+const withInfo = "Tipo: TV\nStagione: Inverno 2026\nAudio: Giapponese\nTitolo alternativo: " + alt + "\n\nUn giorno, mentre " + Array.from({ length: 400 }, (_, i) => "frase " + i).join(" ") + " FINE TRAMA.";
+const plain = "Questa è solo la trama, senza scheda. " + Array.from({ length: 12 }, (_, i) => "riga " + i).join(" ") + " FINE SENZA SCHEDE.";
 const CODE = `
 class DefaultExtension extends MProvider {
   get supportsLatest() { return false; }
-  async getPopular() { return { list: [{ name: "Sentenced to Be a Hero", link: "/hero", imageUrl: "" }], hasNextPage: false }; }
+  async getPopular() {
+    return { list: [
+      { name: "Sentenced to Be a Hero", link: "/hero", imageUrl: "" },
+      { name: "Solo trama", link: "/plain", imageUrl: "" }
+    ], hasNextPage: false };
+  }
   async getLatestUpdates() { return { list: [], hasNextPage: false }; }
   async search() { return { list: [], hasNextPage: false }; }
-  async getDetail() {
-    return { name: "Sentenced to Be a Hero", description: ${JSON.stringify(plot)}, chapters: [
-      { name: "Episodio 1", url: "/hero/1" },
-      { name: "Episodio 2", url: "/hero/2" }
+  async getDetail(url) {
+    var info = String(url).indexOf("plain") === -1;
+    return { name: info ? "Sentenced to Be a Hero" : "Solo trama", description: info ? ${JSON.stringify(withInfo)} : ${JSON.stringify(plain)}, genre: info ? ["Avventura", "Azione", "Fantasy"] : [], chapters: [
+      { name: "Episodio 1", url: url + "/1" },
+      { name: "Episodio 2", url: url + "/2" }
     ] };
   }
   async getVideoList() { return []; }
@@ -71,9 +79,26 @@ await sleep(150);
 await click('[data-act="browse"][data-tab="sources"]');
 await sleep(150);
 ok("si apre la sorgente", (await click('[data-act="open-source"][data-id="99019"]')) === "ok");
-ok("la griglia ha il titolo", await waitFor("document.querySelector('#grid-source') && document.querySelector('#grid-source')._grid.length === 1", 8000));
+ok("la griglia ha i titoli", await waitFor("document.querySelector('#grid-source') && document.querySelector('#grid-source')._grid.length === 2", 8000));
 await ev("document.querySelector('#grid-source')._grid.activate(); 1");
-ok("il dettaglio ha il riassunto intero nel testo", await waitFor("document.querySelector('[data-fid=detail-desc]') && document.querySelector('[data-fid=detail-desc]').textContent.includes('FINE TRAMA')", 8000));
+ok("il dettaglio ha la trama", await waitFor("document.querySelector('[data-fid=detail-desc]') && document.querySelector('[data-fid=detail-desc]').textContent.includes('FINE TRAMA')", 8000));
+const facts = await ev(`(() => {
+  const line = document.querySelector('.fact-line');
+  const alt = document.querySelector('.fact-alt');
+  const desc = document.querySelector('[data-fid=detail-desc]');
+  const as = alt ? getComputedStyle(alt) : null;
+  return {
+    line: line ? line.textContent : '',
+    alt: alt ? alt.textContent : '',
+    ellipsis: as ? as.textOverflow : '',
+    nowrap: as ? as.whiteSpace : '',
+    desc: desc ? desc.textContent.slice(0, 40) : '',
+    dup: desc ? desc.textContent.indexOf('Tipo: TV') >= 0 : true
+  };
+})()`);
+ok("Tipo, Stagione e Audio stanno sotto i tag, su una riga", facts && /Tipo: TV/.test(facts.line) && /Stagione: Inverno 2026/.test(facts.line) && /Audio: Giapponese/.test(facts.line) && facts.line.indexOf("Titolo alternativo") < 0, facts && facts.line);
+ok("il titolo alternativo è su una riga con ellissi", facts && facts.alt.indexOf("Titolo alternativo:") === 0 && facts.ellipsis === "ellipsis" && facts.nowrap === "nowrap", facts && { alt: facts.alt.slice(0, 60), ellipsis: facts.ellipsis, nowrap: facts.nowrap });
+ok("il riassunto è solo la trama, senza le info", facts && facts.desc.indexOf("Un giorno, mentre") === 0 && facts.dup === false, facts && facts.desc);
 
 const box = await ev(`(() => {
   const e = document.querySelector('[data-fid=detail-desc]');
@@ -118,6 +143,16 @@ await ev("Mly.nav.focus(document.querySelector('[data-fid=detail-eps]')); 1");
 await key(38);
 await sleep(80);
 ok("Su dagli episodi resta sul pulsante di ordine", (await fid()) === "eps-sort", await fid());
+
+await ev("Mly.ui.back(); 1");
+await sleep(200);
+await ev("document.querySelector('#grid-source')._grid.jump(1); document.querySelector('#grid-source')._grid.activate(); 1");
+ok("si apre il titolo senza scheda", await waitFor("document.querySelector('[data-fid=detail-desc]') && document.querySelector('[data-fid=detail-desc]').textContent.includes('FINE SENZA SCHEDE')", 8000));
+const bare = await ev(`(() => {
+  const desc = document.querySelector('[data-fid=detail-desc]');
+  return { facts: !!document.querySelector('.detail-facts'), start: desc ? desc.textContent.slice(0, 28) : '' };
+})()`);
+ok("senza campi info l'intestazione non aggiunge righe e la trama resta intera", bare && bare.facts === false && bare.start.indexOf("Questa è solo la trama") === 0, bare);
 
 await ev("delete Mly.memory.extensions['99019']; delete Mly.memory.codes['99019']; Mly.db.saveExtensions(); Mly.ext.drop('99019'); 1");
 console.log(results.join("\n"));

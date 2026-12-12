@@ -2,7 +2,11 @@
 
 Questo è l'unico file con le modifiche di ogni versione e lo stato attuale. `docs/STATO_E_PIANO.md` resta come diario storico dei primi passi (ambiente, firma, installazione).
 
-## Stato attuale (v0.3.19)
+## Stato attuale (v0.3.20)
+
+- Le righe «Chiave: valore» in testa alla descrizione (Tipo, Stagione, Audio, Titolo alternativo, e lo stesso schema di qualunque estensione) stavano nel riassunto. Sotto i tag restava vuoto fino a Riprendi. Ora quelle righe sono nell’intestazione, compatte, con il titolo alternativo su una riga a sé e l’ellissi se è lunghissimo. Il riassunto sotto è solo la trama. Se non ci sono campi, l’intestazione non cambia. Altro…, OK e le frecce verso gli episodi restano quelli della 0.3.19.
+
+## Stato precedente (v0.3.19)
 
 - Nel dettaglio il riassunto era un paragrafo alto al massimo 7.25em (`max-height` in `css/app.css`, già nella 0.3.12) e non era un elemento del focus. Il testo si tagliava a metà frase e sotto restava vuoto, perché la colonna sinistra non gli dava lo spazio libero. Il telecomando lo saltava. La 0.3.9 (PR #16, mai unita) lo rendeva selezionabile; dalla 0.3.12 in poi quel pezzo non c’è.
 - Ora il riassunto occupa lo spazio sotto i pulsanti. Se non ci sta compare «Altro…». È fra i pulsanti e la lista episodi: Giù ci arriva, OK lo apre e lo richiude, e da aperto Su e Giù scorrono. A destra, verso gli episodi, la navigazione è quella di prima.

@@ -2,7 +2,7 @@
    Library, Updates, History, Browse (Sources, Extensions, Migrate), More. */
 (function () {
   const Mly = (window.Mly = window.Mly || {});
-  const APP_VERSION = "0.3.19";
+  const APP_VERSION = "0.3.20";
   Mly.version = APP_VERSION;
   const STATUS = ["In corso", "Completato", "In pausa", "Cancellato", "Pubblicazione terminata"];
   const root = {
@@ -729,6 +729,33 @@
     web: '<svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm6.93 6h-2.95a15.65 15.65 0 0 0-1.38-3.56A8.03 8.03 0 0 1 18.93 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56A7.99 7.99 0 0 1 5.08 16zm2.95-8H5.08a7.99 7.99 0 0 1 4.33-3.56A15.65 15.65 0 0 0 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2s.07-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z"/></svg>',
     migrate: '<svg viewBox="0 0 24 24"><path d="M6.99 11L3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z"/></svg>',
   };
+  // Righe «Chiave: valore» in testa alla descrizione (prima della trama), di
+  // qualunque estensione. Il resto resta la trama.
+  function leadFields(text) {
+    const raw = String(text || "").replace(/\r\n/g, "\n").trim();
+    if (!raw) return { fields: [], plot: "" };
+    const blocks = raw.split(/\n\s*\n/);
+    const pieces = blocks[0].split(/\n| · /).map((s) => s.trim()).filter(Boolean);
+    if (!pieces.length) return { fields: [], plot: raw };
+    const fields = [];
+    for (const piece of pieces) {
+      const m = piece.match(/^([^:\n]{1,32}):\s+(\S.*)$/);
+      if (!m || m[1].trim().split(/\s+/).length > 4) return { fields: [], plot: raw };
+      fields.push({ key: m[1].trim(), value: m[2].trim() });
+    }
+    return { fields, plot: blocks.slice(1).join("\n\n").trim() };
+  }
+  function isAltField(key) { return /alternativ/i.test(key); }
+  function factsHtml(fields) {
+    if (!fields.length) return "";
+    const alt = fields.filter((f) => isAltField(f.key));
+    const rest = fields.filter((f) => !isAltField(f.key));
+    let html = "";
+    if (rest.length) html += '<p class="fact-line">' + esc(rest.map((f) => f.key + ": " + f.value).join("   ·   ")) + "</p>";
+    alt.forEach((f) => { html += '<p class="fact-alt">' + esc(f.key + ": " + f.value) + "</p>"; });
+    return '<div class="detail-facts">' + html + "</div>";
+  }
+
   function renderDetail(frame) {
     const src = sourceOf(frame.sourceId) || {};
     const manga = frame.manga || frame.preview || {};
@@ -753,10 +780,11 @@
     const cover = Mly.grid.thumb(image);
     // I tag si possono premere: cercano quel genere nella sorgente, come in Mangayomi.
     const tags = genres.length ? '<div class="genres">' + genres.map((g) => '<button type="button" class="tag" data-focus data-act="detail-tag" data-tag="' + esc(g) + '">' + esc(g) + "</button>").join("") + "</div>" : "";
-    const left = '<div class="detail-hero">' + (cover ? '<img class="detail-cover" alt="" width="220" height="320" src="' + esc(cover) + '">' : '<div class="detail-cover"></div>') + '<div class="detail-info"><h1>' + esc(name) + "</h1><p class=\"meta\">" + esc(meta) + "</p>" + tags + "</div></div>" +
+    const split = leadFields(manga.description || "");
+    const left = '<div class="detail-hero">' + (cover ? '<img class="detail-cover" alt="" width="220" height="320" src="' + esc(cover) + '">' : '<div class="detail-cover"></div>') + '<div class="detail-info"><h1>' + esc(name) + "</h1><p class=\"meta\">" + esc(meta) + "</p>" + tags + factsHtml(split.fields) + "</div></div>" +
       '<button type="button" class="primary-action" data-focus data-autofocus data-fid="detail-play" data-act="detail-play">' + DICON.play + "<span>" + esc(choice.label) + "</span></button>" +
       '<div class="dactions">' + actions + "</div>" +
-      (manga.description ? '<div class="desc' + (frame.descOpen ? " is-open" : "") + '" data-focus data-fid="detail-desc" data-act="detail-desc" tabindex="0">' + esc(manga.description) + '<span class="desc-more">Altro…</span></div>' : "");
+      (split.plot ? '<div class="desc' + (frame.descOpen ? " is-open" : "") + '" data-focus data-fid="detail-desc" data-act="detail-desc" tabindex="0">' + esc(split.plot) + '<span class="desc-more">Altro…</span></div>' : "");
     let right;
     if (frame.loading && !chapters.length) right = '<div class="empty"><h2>Caricamento…</h2></div>';
     else if (frame.error && !chapters.length) right = '<div class="empty"><p>' + esc(frame.error) + "</p>" + accessButtons(frame.sourceId, frame.error, false) + '<p class="row-meta">Versione ' + APP_VERSION + "</p></div>";
