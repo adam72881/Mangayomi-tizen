@@ -2,7 +2,14 @@
 
 Questo è l'unico file con le modifiche di ogni versione e lo stato attuale. `docs/STATO_E_PIANO.md` resta come diario storico dei primi passi (ambiente, firma, installazione).
 
-## Stato attuale (v0.3.15)
+## Stato attuale (v0.3.16)
+
+- La 0.3.13 scriveva, a ogni salvataggio, tutto lo stato sul file con `sync()` e di nuovo su localStorage e IndexedDB. Il punto di visione lo faceva quattro volte ogni due secondi, e ogni `setString` di un'estensione rifaceva il file intero, cache comprese. Sul telecomando e sulle liste il thread restava bloccato. Ora il file è uno solo per libreria, cronologia e progresso; le stringhe delle estensioni stanno in un altro file e si scrivono al massimo ogni 200 ms; `sync()` prima di `close()` non c'è più. Il codice delle estensioni non blocca la prima schermata.
+- Il lettore riagganciava i listener a ogni apertura, senza toglierli: ogni video in più ridisegnava la barra e riscriveva il disco. Ora i listener sono uno, e la barra si aggiorna quando cambia il secondo.
+- In griglia, `will-change`, l'ingrandimento al focus e l'ombra sul testo facevano ridisegnare le copertine a ogni tasto. Restano il bordo e la posizione.
+- Un rifiuto che è già un controllo del browser non viene riscaricato dal download della TV. Il timeout di quel download è 8 s.
+
+## Stato precedente (v0.3.15)
 
 - Samsung, FAQ «Application Testing» domanda 25: sulla TV si installa solo il `.wgt`. Il `.tpk` nativo non parte, né con certificato pubblico né Partner. Un servizio C/libcurl e una WebView EWebKit non sono installabili sulla UE75DU8070 (Tizen 8.0, solo web). Il pacchetto ibrido del profilo mobile non è un pacchetto TV.
 - Quello che il `.wgt` può fare, come il telefono nello stesso motore: **Web** apre il sito in questa app. Cloudflare, l'età e il login girano lì. I cookie e lo User-Agent restano quelli delle richieste dopo (`credentials: include`). Non si apre più Samsung Internet, che teneva i cookie per sé.

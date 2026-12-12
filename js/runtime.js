@@ -153,7 +153,7 @@
     if (response.type === "opaqueredirect") status = status || 302;
     const text = response.type === "opaqueredirect" ? "" : await response.text();
     // Header tolti e rifiuto: il download nativo li rimanda. Se non c'è, resta questa risposta.
-    if (status >= 400 && wantsNative(headers)) {
+    if (status >= 400 && wantsNative(headers) && !paginaDiControllo(text)) {
       const again = await nativeGet(url, headers);
       if (again) return again;
     }
@@ -177,6 +177,10 @@
   // User-Agent lo mette già il motore, ed è lo stesso della pagina aperta con Web
   // (cf_clearance è legato a quello). Referer, Origin e Cookie fetch non li manda:
   // solo in quel caso, se la risposta manca, li invia il download della TV.
+  function paginaDiControllo(text) {
+    const head = String(text || "").slice(0, 6000).toLowerCase();
+    return /just a moment|cf-browser|checking your browser|checking access|verify your age|verifica dell'età/.test(head);
+  }
   function wantsNative(headers) {
     if (!headers) return false;
     return Object.keys(headers).some((k) => /^(referer|referrer|origin|cookie|cookie2)$/i.test(k) && headers[k]);
@@ -226,7 +230,7 @@
     return new Promise((resolve) => {
       let settled = false;
       const finish = (value) => { if (!settled) { settled = true; resolve(value); } };
-      const timer = setTimeout(() => finish(null), 20000);
+      const timer = setTimeout(() => finish(null), 8000);
       let id = -1;
       try {
         id = tizen.download.start(req, {

@@ -2,7 +2,7 @@
    Library, Updates, History, Browse (Sources, Extensions, Migrate), More. */
 (function () {
   const Mly = (window.Mly = window.Mly || {});
-  const APP_VERSION = "0.3.15";
+  const APP_VERSION = "0.3.16";
   Mly.version = APP_VERSION;
   const STATUS = ["In corso", "Completato", "In pausa", "Cancellato", "Pubblicazione terminata"];
   const root = {
@@ -1006,6 +1006,8 @@
   }
 
   async function loadSource(frame, append) {
+    if (Mly.db && Mly.db.whenCodes) { try { await Mly.db.whenCodes(); } catch (e) {} }
+    try { frame.supportsLatest = Mly.ext.supportsLatest(frame.sourceId); } catch (e) {}
     frame.loading = !append;
     frame.error = "";
     if (!append) render();
@@ -1221,7 +1223,6 @@
     prev.durationMs = durationMs;
     prev.at = Date.now();
     Mly.memory.progress[key] = prev;
-    Mly.db.saveProgress();
     const entry = {
       id: frame.sourceId + "|" + ep.url,
       sourceId: frame.sourceId,
@@ -1236,14 +1237,15 @@
       at: Date.now(),
     };
     Mly.memory.history = [entry].concat(Mly.memory.history.filter((h) => h.id !== entry.id)).slice(0, 200);
-    Mly.db.saveHistory();
     if (prev.watched[ep.url]) {
       Mly.memory.updates = Mly.memory.updates.filter((u) => !(u.seriesLink === frame.seriesLink && u.episodeUrl === ep.url));
-      Mly.db.saveUpdates();
       updateRail();
     }
     const saved = findLibrary(frame.sourceId, frame.seriesLink);
-    if (saved) { saved.lastReadAt = Date.now(); Mly.db.saveLibrary(); }
+    if (saved) saved.lastReadAt = Date.now();
+    // Libreria, cronologia, progresso e aggiornamenti stanno nello stesso file:
+    // una scrittura sola, non quattro flush di tutto lo stato.
+    Mly.db.saveProgress();
   }
 
   async function playEpisode(frame, episodeIndex, startAt) {

@@ -41,7 +41,7 @@ tizen install -n "<nome-pacchetto>.wgt" -s <IP-della-TV>:26101 -- .buildResult
 | `tv.inputdevice` | tasti numerici del telecomando (0×5 per i contenuti per adulti) |
 | `unlimitedstorage` | libreria e codice delle estensioni |
 | `filesystem.read` / `filesystem.write` | salvataggio su disco della libreria, della cronologia e delle impostazioni (`wgt-private`). Senza questi due, alla chiusura dell'app Tizen perde i dati tenuti solo in `localStorage` |
-| `application.launch` | il pulsante «Web» apre la pagina nel browser della TV |
+| `application.launch` | non più usato da Web: la pagina si apre in questa app |
 | `download` | GET delle estensioni quando fetch non può leggere la pagina o mandare Referer, Origin, Cookie o User-Agent |
 | `avplay` (Samsung) | lettore Samsung. Per gli MP4 se è attivo nelle impostazioni; anche quando un file chiede Referer e il tag video fallisce |
 

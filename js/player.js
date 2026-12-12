@@ -283,6 +283,47 @@
     return "Video";
   }
 
+  function onTime() {
+    const now = Date.now();
+    if (now - lastSave > 2000) { lastSave = now; remember(false); }
+    const sec = video ? Math.floor(video.currentTime) : -1;
+    if (sec !== onTime.sec) { onTime.sec = sec; paintChrome(); }
+  }
+  function onPlaying() { played = true; setWaiting(false); clearError(); paintChrome(); show(); }
+  function onWaiting() { setWaiting(true); }
+  function onCanPlay() { if (played) setWaiting(false); }
+  function onVideoError() {
+    if (!video || !video.getAttribute("src")) return;
+    const chosen = frame && frame.videos && frame.videos[frame.videoIndex];
+    if (chosen && hasStreamHeaders(chosen) && !chosen._avTried && !usingAv && avReady()) {
+      chosen._avTried = true;
+      playWithAv(chosen, frame.resumeFrom || 0);
+      return;
+    }
+    showError("Il video non è partito. " + headerNote());
+  }
+  function bindVideo(node) {
+    node.addEventListener("timeupdate", onTime);
+    node.addEventListener("ended", onEnded);
+    node.addEventListener("playing", onPlaying);
+    node.addEventListener("waiting", onWaiting);
+    node.addEventListener("canplay", onCanPlay);
+    node.addEventListener("pause", paintChrome);
+    node.addEventListener("seeked", paintChrome);
+    node.addEventListener("error", onVideoError);
+  }
+  function unbindVideo(node) {
+    if (!node) return;
+    node.removeEventListener("timeupdate", onTime);
+    node.removeEventListener("ended", onEnded);
+    node.removeEventListener("playing", onPlaying);
+    node.removeEventListener("waiting", onWaiting);
+    node.removeEventListener("canplay", onCanPlay);
+    node.removeEventListener("pause", paintChrome);
+    node.removeEventListener("seeked", paintChrome);
+    node.removeEventListener("error", onVideoError);
+  }
+
   function stop(noSave) {
     cancelNext();
     locked = false;
@@ -301,6 +342,7 @@
     usingAv = false;
     setAvPlane(false);
     if (video) {
+      unbindVideo(video);
       video.pause();
       video.removeAttribute("src");
       try { video.load(); } catch (e) {}
@@ -711,30 +753,8 @@
       showError("Nessun flusso da riprodurre.");
       return;
     }
-    video.addEventListener("timeupdate", () => {
-      const now = Date.now();
-      if (now - lastSave > 2000) { lastSave = now; remember(false); }
-      paintChrome();
-    });
-    video.addEventListener("ended", onEnded);
-    video.addEventListener("playing", () => { played = true; setWaiting(false); clearError(); paintChrome(); show(); });
-    // Rotella all'avvio e anche durante il buffering (issue #9); sparisce appena ci sono fotogrammi.
-    video.addEventListener("waiting", () => setWaiting(true));
-    video.addEventListener("canplay", () => { if (played) setWaiting(false); });
-    video.addEventListener("pause", paintChrome);
-    // Dopo un salto il pulsante «Salta sigla» compare o sparisce subito.
-    video.addEventListener("seeked", paintChrome);
-    video.addEventListener("error", () => {
-      if (!video || !video.getAttribute("src")) return;
-      const chosen = frame && frame.videos && frame.videos[frame.videoIndex];
-      // Il tag video non manda Referer. Il file risponde 403: parte il lettore Samsung.
-      if (chosen && hasStreamHeaders(chosen) && !chosen._avTried && !usingAv && avReady()) {
-        chosen._avTried = true;
-        playWithAv(chosen, frame.resumeFrom || 0);
-        return;
-      }
-      showError("Il video non è partito. " + headerNote());
-    });
+    // Rotella all'avvio e anche durante il buffering; sparisce appena ci sono fotogrammi.
+    bindVideo(video);
     const start = frame.startAt || 0;
     frame.startAt = 0;
     frame.resumeFrom = start > 3000 ? start : 0;
