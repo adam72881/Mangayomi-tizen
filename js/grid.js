@@ -292,6 +292,8 @@
             }
             const img = el.querySelector("img");
             const src = thumb(item.imageUrl);
+            const box = img.closest(".vrow-thumb");
+            if (box) box.hidden = !src;
             if (img.dataset.src !== src) {
               img.dataset.src = src;
               if (img.parentElement) img.parentElement.classList.remove("broken");

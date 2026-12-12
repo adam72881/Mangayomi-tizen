@@ -2,7 +2,11 @@
 
 Questo è l'unico file con le modifiche di ogni versione e lo stato attuale. `docs/STATO_E_PIANO.md` resta come diario storico dei primi passi (ambiente, firma, installazione).
 
-## Stato attuale (v0.3.20)
+## Stato attuale (v0.3.21)
+
+- Le anteprime degli episodi di AnimeSaturn sono riquadri vuoti. Il sito non mette un'immagine nella tessera dell'episodio (9 episodi di «A Certain Dark Item», zero `<img>`), e AniList non ha fotogrammi di quegli episodi. AnimeWorld invece compila `thumbnailUrl` (fotogramma AniList, altrimenti la copertina) e sulla TV si vede. L'app disegnava il riquadro anche senza URL. Ora, se l'episodio non ha una miniatura sua, si usa la locandina della serie già restituita dal dettaglio. Se manca anche quella, il riquadro non c'è.
+
+## Stato precedente (v0.3.20)
 
 - Le righe «Chiave: valore» in testa alla descrizione (Tipo, Stagione, Audio, Titolo alternativo, e lo stesso schema di qualunque estensione) stavano nel riassunto. Sotto i tag restava vuoto fino a Riprendi. Ora quelle righe sono nell’intestazione, compatte, con il titolo alternativo su una riga a sé e l’ellissi se è lunghissimo. Il riassunto sotto è solo la trama. Se non ci sono campi, l’intestazione non cambia. Altro…, OK e le frecce verso gli episodi restano quelli della 0.3.19.
 

@@ -2,7 +2,7 @@
    Library, Updates, History, Browse (Sources, Extensions, Migrate), More. */
 (function () {
   const Mly = (window.Mly = window.Mly || {});
-  const APP_VERSION = "0.3.20";
+  const APP_VERSION = "0.3.21";
   Mly.version = APP_VERSION;
   const STATUS = ["In corso", "Completato", "In pausa", "Cancellato", "Pubblicazione terminata"];
   const root = {
@@ -409,7 +409,10 @@
       return {
         name: (watched ? "✓ " : "") + ch.name,
         meta: (watched ? "Visto" : resume ? "Riprendi da " + fmtShort(at) + (p.durationMs ? " di " + fmtShort(p.durationMs) : "") : when(ch.dateUpload)) || "",
-        imageUrl: absUrl(base, ch.imageUrl),
+        // AnimeWorld manda thumbnailUrl (AniList, o la copertina). AnimeSaturn
+        // non ha un'immagine per episodio: la locandina della serie è già nel
+        // dettaglio. Senza nessuna delle due il riquadro non si disegna.
+        imageUrl: absUrl(base, ch.imageUrl) || absUrl(base, manga.imageUrl || ""),
         url: ch.url,
         link: ch.url,
         watched,
