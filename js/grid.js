@@ -44,6 +44,114 @@
     return u;
   }
 
+  // Copertine: il tag img punta all'URL, senza fetch, XHR o download.
+  // Quattro alla volta: una che non risponde non tiene ferme le altre.
+  // Le Image già lette restano in memoria, così al ritorno sulla lista
+  // non si riscaricano. Se la miniatura fallisce non si passa all'originale.
+  const COVER_SLOTS = 4;
+  const COVER_KEEP = 48;
+  const coverHold = new Map();
+  const coverOrder = [];
+  const coverQueue = [];
+  let coverBusy = 0;
+
+  function coverTouch(url) {
+    const at = coverOrder.indexOf(url);
+    if (at >= 0) coverOrder.splice(at, 1);
+    coverOrder.push(url);
+  }
+  function coverDropOldest() {
+    while (coverOrder.length > COVER_KEEP) {
+      const old = coverOrder[0];
+      const gone = coverHold.get(old);
+      if (gone && gone.src && !gone.complete) break;
+      coverOrder.shift();
+      coverHold.delete(old);
+      if (gone) { gone.onload = null; gone.onerror = null; gone.src = ""; }
+    }
+  }
+  function coverPump() {
+    while (coverBusy < COVER_SLOTS && coverQueue.length) {
+      const job = coverQueue.shift();
+      const img = job.img;
+      if (!img || img.dataset.src !== job.url) continue;
+      let im = coverHold.get(job.url);
+      if (im && im.complete && im.naturalWidth) {
+        coverTouch(job.url);
+        img.src = job.url;
+        continue;
+      }
+      if (im && im.complete && im.src && !im.naturalWidth) {
+        if (img.parentElement) img.parentElement.classList.add("broken");
+        continue;
+      }
+      if (!im) {
+        im = new Image();
+        im.decoding = "async";
+        coverHold.set(job.url, im);
+        coverOrder.push(job.url);
+        coverDropOldest();
+      } else coverTouch(job.url);
+      if (im.src && !im.complete) {
+        const apply = () => {
+          im.removeEventListener("load", apply);
+          im.removeEventListener("error", apply);
+          if (img.dataset.src !== job.url) return;
+          if (im.naturalWidth) img.src = job.url;
+          else if (img.parentElement) img.parentElement.classList.add("broken");
+        };
+        im.addEventListener("load", apply);
+        im.addEventListener("error", apply);
+        continue;
+      }
+      coverBusy++;
+      const finish = () => {
+        im.removeEventListener("load", finish);
+        im.removeEventListener("error", finish);
+        coverBusy = Math.max(0, coverBusy - 1);
+        if (img.dataset.src === job.url) {
+          if (im.naturalWidth) img.src = job.url;
+          else if (img.parentElement) img.parentElement.classList.add("broken");
+        }
+        coverPump();
+      };
+      im.addEventListener("load", finish);
+      im.addEventListener("error", finish);
+      im.src = job.url;
+    }
+  }
+  function coverShow(img, url) {
+    for (let i = coverQueue.length - 1; i >= 0; i--) {
+      if (coverQueue[i].img === img) coverQueue.splice(i, 1);
+    }
+    if (!url) { img.removeAttribute("src"); return; }
+    const held = coverHold.get(url);
+    if (held && held.complete && held.naturalWidth) {
+      coverTouch(url);
+      img.src = url;
+      return;
+    }
+    coverQueue.push({ img, url });
+    coverPump();
+  }
+  // Una copertina uscita di vista, ancora in download, libera il posto.
+  function coverRelease() {
+    const live = new Set();
+    document.querySelectorAll("img").forEach((img) => {
+      if (img.dataset && img.dataset.src) live.add(img.dataset.src);
+    });
+    coverHold.forEach((im, url) => {
+      if (live.has(url) || !im.src || im.complete) return;
+      im.src = "";
+      coverHold.delete(url);
+      const at = coverOrder.indexOf(url);
+      if (at >= 0) coverOrder.splice(at, 1);
+    });
+  }
+  function coverStats() {
+    return { busy: coverBusy, queued: coverQueue.length, held: coverHold.size };
+  }
+
   function mount(host, opts) {
     const variant = opts.variant === "rows" ? "rows" : "posters";
     host.innerHTML = '<div class="vgrid-viewport"><div class="vgrid-track"></div></div>';
@@ -104,11 +212,8 @@
       }
       const img = el.querySelector("img");
       img.addEventListener("error", () => {
-        const cur = img.getAttribute("src") || "";
-        const orig = img.dataset.orig || "";
-        if (orig && cur !== orig) { img.src = orig; return; }
         img.removeAttribute("src");
-        img.parentElement.classList.add("broken");
+        if (img.parentElement) img.parentElement.classList.add("broken");
       });
       el.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -134,6 +239,18 @@
 
     function bind(force) {
       if (!measured) measure();
+      if (viewH <= 0) {
+        for (let p = 0; p < pool.length; p++) {
+          pool[p].hidden = true;
+          const img = pool[p].querySelector("img");
+          if (img && (img.getAttribute("src") || img.dataset.src)) {
+            img.dataset.src = "";
+            img.removeAttribute("src");
+          }
+        }
+        coverRelease();
+        return;
+      }
       const rowH = stride();
       const rows = items.length ? Math.ceil(items.length / cols) : 0;
       const firstRow = Math.max(0, Math.floor(scrollY / rowH) - OVERSCAN);
@@ -177,9 +294,8 @@
             const src = thumb(item.imageUrl);
             if (img.dataset.src !== src) {
               img.dataset.src = src;
-              img.parentElement.classList.remove("broken");
-              img.dataset.orig = item.imageUrl || "";
-              if (src) img.src = src;
+              if (img.parentElement) img.parentElement.classList.remove("broken");
+              if (src) coverShow(img, src);
               else img.removeAttribute("src");
             }
           } else if (el.dataset.i !== String(i)) {
@@ -190,15 +306,18 @@
       for (; p < pool.length; p++) {
         pool[p].hidden = true;
         const img = pool[p].querySelector("img");
-        if (img && img.getAttribute("src")) {
+        if (img && (img.getAttribute("src") || img.dataset.src)) {
           img.dataset.src = "";
           img.removeAttribute("src");
         }
       }
+      coverRelease();
       paintFocus();
     }
 
-    function reveal() {
+    // silent: aggiorna lo scroll senza dire all'app che il focus è cambiato.
+    // Serve quando si aggiungono pagine, altrimenti parte un altro caricamento.
+    function reveal(silent) {
       if (!items.length) return;
       if (!measured) measure();
       const row = Math.floor(index / cols);
@@ -213,7 +332,7 @@
         track.style.transform = "translate3d(0," + (-scrollY) + "px,0)";
         bind(false);
       } else paintFocus();
-      if (opts.onIndex) opts.onIndex(index);
+      if (!silent && opts.onIndex) opts.onIndex(index);
     }
 
     function move(dir) {
@@ -233,7 +352,10 @@
       } else if (dir === "down") {
         if (index + cols < items.length) next = index + cols;
         else if (Math.floor(index / cols) < Math.floor((items.length - 1) / cols)) next = items.length - 1;
-        else return false;
+        else {
+          if (opts.onEdge) opts.onEdge("down");
+          return false;
+        }
       }
       index = next;
       reveal();
@@ -242,12 +364,15 @@
 
     function setItems(next, keepIndex) {
       items = next || [];
-      if (!keepIndex) index = 0;
+      if (!keepIndex) {
+        index = 0;
+        scrollY = 0;
+        track.style.transform = "translate3d(0,0,0)";
+      }
       if (index >= items.length) index = Math.max(0, items.length - 1);
-      scrollY = 0;
-      track.style.transform = "translate3d(0,0,0)";
       measure();
       bind(true);
+      if (keepIndex) reveal(true);
     }
 
     function activate() {
@@ -260,6 +385,7 @@
       blur() { paintFocus(); },
       get index() { return index; },
       get length() { return items.length; },
+      get cols() { return cols; },
       jump(i) { if (!items.length) return; index = Math.max(0, Math.min(items.length - 1, i)); reveal(); },
       relayout() { measure(); bind(false); reveal(); },
     };
@@ -285,5 +411,5 @@
     return api;
   }
 
-  Mly.grid = { mount, thumb, get POSTER_W() { return POSTER_W; }, get POSTER_H() { return POSTER_H; } };
+  Mly.grid = { mount, thumb, coverStats, get POSTER_W() { return POSTER_W; }, get POSTER_H() { return POSTER_H; } };
 })();

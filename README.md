@@ -26,7 +26,7 @@ The folder is a Tizen web project: `config.xml` is the TV profile (`tv-samsung`)
 tizen package -t wgt -- .
 ```
 
-Sign the widget with your Samsung certificate and install it with `tizen install` or the device manager. Privileges: internet, unlimited storage, and Samsung AVPlay. HTML video plus the vendored hls.js player is the default. AVPlay is used for MP4 only when Player settings turn it on and `webapis.avplay` exists. HLS stays on hls.js so the top variant can be locked. PandaTV (a playlist whose Referer or Origin is pandalive.co.kr) starts on AVPlay. Any other HLS that asks for Referer, Origin or User-Agent falls back to AVPlay only after a fatal network error. `$WEBAPIS/webapis/webapis.js` is loaded so `webapis.avplay` exists on the TV.
+Sign the widget with your Samsung certificate and install it with `tizen install` or the device manager. Privileges: internet, unlimited storage, download, and Samsung AVPlay. HTML video plus the vendored hls.js player is the default. AVPlay is used for MP4 when Player settings turn it on, and also when an MP4 asks for Referer, Origin or Cookie and the video element fails. HLS stays on hls.js so the top variant can be locked. PandaTV (a playlist whose Referer or Origin is pandalive.co.kr) starts on AVPlay. Any other HLS that asks for Referer, Origin or User-Agent falls back to AVPlay only after a fatal network error. `$WEBAPIS/webapis/webapis.js` is loaded so `webapis.avplay` exists on the TV.
 
 If a public certificate rejects the AVPlay privilege, remove that one line from `config.xml`. Playback still uses the video element and hls.js.
 
@@ -80,7 +80,7 @@ Checked from this environment on 14 November 2026, against that index, in headle
 
 ## What this TV cannot do
 
-There is no WebView. `Cookie`, `Referer`, and `User-Agent` are removed from extension requests because Chromium refuses them. If a site then shows a browser check, an age wall, a paywall, or a login cookie, the screen says so. This app does not bypass those checks, and it does not proxy or rewrite them.
+`fetch` cannot set `Cookie`, `Referer`, `Origin` or `User-Agent`. A GET that fails for that reason is retried with the TV download API, which can send them. `evaluateJavascriptViaWebview` runs the extension script on the downloaded page and listens for `flutter_inappwebview.callHandler('setResponse')`. It is not a separate browser: a token the site accepts only from its own origin (Gofile) is not forged. An MP4 that asks for Referer and fails in the video element is handed to AVPlay. This app does not bypass Cloudflare, anti-bot, paywalls or age checks, and it does not proxy them.
 
 ## Install on your TV
 

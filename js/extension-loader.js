@@ -139,6 +139,7 @@
   }
 
   async function call(id, label, fn) {
+    if (Mly.db && Mly.db.whenCodes) { try { await Mly.db.whenCodes(); } catch (e) {} }
     const meta = Mly.memory.extensions[String(id)];
     Mly.runtime.beginCall();
     try {

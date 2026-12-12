@@ -2,7 +2,51 @@
 
 Questo è l'unico file con le modifiche di ogni versione e lo stato attuale. `docs/STATO_E_PIANO.md` resta come diario storico dei primi passi (ambiente, firma, installazione).
 
-## Stato attuale (v0.3.13)
+## Stato attuale (v0.3.20)
+
+- Le righe «Chiave: valore» in testa alla descrizione (Tipo, Stagione, Audio, Titolo alternativo, e lo stesso schema di qualunque estensione) stavano nel riassunto. Sotto i tag restava vuoto fino a Riprendi. Ora quelle righe sono nell’intestazione, compatte, con il titolo alternativo su una riga a sé e l’ellissi se è lunghissimo. Il riassunto sotto è solo la trama. Se non ci sono campi, l’intestazione non cambia. Altro…, OK e le frecce verso gli episodi restano quelli della 0.3.19.
+
+## Stato precedente (v0.3.19)
+
+- Nel dettaglio il riassunto era un paragrafo alto al massimo 7.25em (`max-height` in `css/app.css`, già nella 0.3.12) e non era un elemento del focus. Il testo si tagliava a metà frase e sotto restava vuoto, perché la colonna sinistra non gli dava lo spazio libero. Il telecomando lo saltava. La 0.3.9 (PR #16, mai unita) lo rendeva selezionabile; dalla 0.3.12 in poi quel pezzo non c’è.
+- Ora il riassunto occupa lo spazio sotto i pulsanti. Se non ci sta compare «Altro…». È fra i pulsanti e la lista episodi: Giù ci arriva, OK lo apre e lo richiude, e da aperto Su e Giù scorrono. A destra, verso gli episodi, la navigazione è quella di prima.
+
+## Stato precedente (v0.3.18)
+
+- In Sfoglia, Giù sull’ultima riga non chiedeva la pagina dopo: la griglia si fermava e la lista sembrava finita. Vale per Popolari, Ultimi, ricerca e filtri. Ora le ultime due righe, contate con le colonne vere, caricano la pagina successiva, e Giù sull’ultima riga la chiede di nuovo. In fondo si legge «Caricamento…».
+- Una pagina vuota con `hasNextPage` ancora vero non chiudeva il catalogo (Recenti di AnimeWorld può rispondere così). Si prova la successiva, fino a otto pagine vuote. Se la pagina fallisce, i titoli già visti restano e in fondo c’è Riprova.
+- AnimeSaturn `/ongoing/1`…`/4` e AnimeWorld `/filter?sort=6` hanno le pagine successive: l’estensione le leggeva già. Il buco era nell’app, la paginazione della 0.3.9 (PR #16) non era mai entrata. Il Referer della playlist (PR #17) non c’entra con questa lista: una GET rifiutata che chiedeva Referer la rifà già il download della TV.
+
+## Stato precedente (v0.3.17)
+
+- Le copertine sono un `<img src>` sulla miniatura, non un download. Se la griglia non ha ancora altezza non parte nessun caricamento: prima, con altezza 0, partivano tutte le righe insieme. Ora ne partono quattro alla volta; una che non risponde non tiene le altre. La miniatura che fallisce non viene sostituita dall'originale a piena risoluzione. Le immagini già lette restano in memoria (48): tornando sulla lista non si riscaricano. Quelle uscite di vista, ancora in volo, vengono interrotte.
+- Il punto di visione si aggiorna in memoria ogni 2 s e si scrive su disco ogni 15 s, e subito in pausa, in chiusura e quando la pagina si nasconde. Prima la scrittura del file intero cadeva nel mezzo della visione.
+- Un MP4 che chiede Referer, Origin o Cookie parte sul lettore Samsung, che quegli header li può inviare. Il tag video, che non può, non viene più tentato prima. Se il lettore Samsung rifiuta il file, si usa il tag video. HLS resta su hls.js (PandaTV ancora subito su AVPlay), con il demux nel worker, il buffer avanti a 12 s e quello indietro a 10 s, e i timeout di rete a 8 s. La qualità più alta non cambia.
+- Il controllo del segnaposto Stripchat non aspetta oltre 3 s, e la ricerca dei tempi di sigla parte dopo il primo fotogramma, non insieme all'apertura del flusso.
+- La barra dei comandi, da nascosta, non resta disegnata sopra il video: `visibility` la toglie. Lo scorrimento del foglio qualità avviene solo quando cambia la riga.
+
+## Stato precedente (v0.3.16)
+
+- La 0.3.13 scriveva, a ogni salvataggio, tutto lo stato sul file con `sync()` e di nuovo su localStorage e IndexedDB. Il punto di visione lo faceva quattro volte ogni due secondi, e ogni `setString` di un'estensione rifaceva il file intero, cache comprese. Sul telecomando e sulle liste il thread restava bloccato. Ora il file è uno solo per libreria, cronologia e progresso; le stringhe delle estensioni stanno in un altro file e si scrivono al massimo ogni 200 ms; `sync()` prima di `close()` non c'è più. Il codice delle estensioni non blocca la prima schermata.
+- Il lettore riagganciava i listener a ogni apertura, senza toglierli: ogni video in più ridisegnava la barra e riscriveva il disco. Ora i listener sono uno, e la barra si aggiorna quando cambia il secondo.
+- In griglia, `will-change`, l'ingrandimento al focus e l'ombra sul testo facevano ridisegnare le copertine a ogni tasto. Restano il bordo e la posizione.
+- Un rifiuto che è già un controllo del browser non viene riscaricato dal download della TV. Il timeout di quel download è 8 s.
+
+## Stato precedente (v0.3.15)
+
+- Samsung, FAQ «Application Testing» domanda 25: sulla TV si installa solo il `.wgt`. Il `.tpk` nativo non parte, né con certificato pubblico né Partner. Un servizio C/libcurl e una WebView EWebKit non sono installabili sulla UE75DU8070 (Tizen 8.0, solo web). Il pacchetto ibrido del profilo mobile non è un pacchetto TV.
+- Quello che il `.wgt` può fare, come il telefono nello stesso motore: **Web** apre il sito in questa app. Cloudflare, l'età e il login girano lì. I cookie e lo User-Agent restano quelli delle richieste dopo (`credentials: include`). Non si apre più Samsung Internet, che teneva i cookie per sé.
+- Prima parla fetch, con i cookie del motore (`credentials: include`) e lo stesso User-Agent della pagina aperta con Web. Se la risposta è un rifiuto e la sorgente aveva chiesto Referer, Origin o Cookie, la GET la rifà il download della TV (`DownloadRequest.httpHeader`). Non è un proxy. Lo User-Agent da solo non sposta la richiesta: è già quello del motore, quello a cui è legato `cf_clearance`.
+- Gofile: il token si calcola solo dentro una pagina la cui origine è gofile.io, e la pagina vieta l'iframe. Senza una WebView in cui iniettare lo script, la cartella non si legge. Il token non si falsifica.
+
+## Stato precedente (v0.3.14)
+
+- Un file che chiede Referer, Origin o Cookie e non parte nel tag video passa al lettore Samsung, che quegli header li invia (`CUSTOM_MESSAGE`, altrimenti in coda allo User-Agent). Vale per gli MP4 di Erome. HLS resta su hls.js finché la playlist si apre; PandaTV parte ancora subito su AVPlay. Qualità più alta, niente Auto, lucchetto invariati.
+- Se fetch non legge la pagina, o risponde 403 dopo che Cookie, Referer, Origin o User-Agent sono stati tolti, la GET si riprova con `tizen.download` (privilegio `download`). È il client della TV, non un proxy. Manca su qualche dispositivo: allora resta la risposta di fetch.
+- `evaluateJavascriptViaWebview` esegue gli script sulla pagina scaricata e riceve `flutter_inappwebview.callHandler('setResponse', …)`. Non c'è un server su localhost. Lo script ha l'origine dell'app: Gofile accetta il token del sito solo se la richiesta nasce da gofile.io, e la pagina ha `X-Frame-Options: DENY`, quindi quel token non si ottiene e non si falsifica.
+- Versione 0.3.14 in `config.xml` e in Informazioni.
+
+## Stato precedente (v0.3.13)
 
 - Libreria, cronologia, punto di visione, aggiornamenti, impostazioni, preferenze delle sorgenti e codice delle estensioni si scrivono in `wgt-private/mly` con `tizen.filesystem.openFile` e `close()` (che sincronizza il disco). Prima restavano in `localStorage`: la scrittura riusciva e i dati si vedevano finché l'app era aperta, ma alla chiusura Tizen uccide il processo prima del flush e alla riapertura non c'era più niente.
 - Due copie a turno: se l'app muore mentre scrive, resta l'ultima copia integra. Il codice delle estensioni non occupa più i 5 MB di `localStorage`.

@@ -50,6 +50,11 @@
   let ready = false;
   let revState = 0;
   let revCodes = 0;
+  let revStrings = 0;
+  let stringsJson = null;
+  let stringsOnFile = false;
+  let stringsTimer = 0;
+  let codesReady = Promise.resolve();
   let codesJson = null;
   let codesOnFile = false;
   let dbp = null;
@@ -178,7 +183,8 @@
       // e il puntatore si aggiorna solo dopo close(), che sincronizza il disco.
       handle = fs.openFile(path, "w", true);
       handle.writeString(text);
-      if (typeof handle.sync === "function") handle.sync();
+      // close() è già il flush sul disco. sync() prima di close() lo faceva due volte
+      // e bloccava il telecomando per tutta la scrittura.
       handle.close();
       handle = null;
       return true;
@@ -215,7 +221,7 @@
   }
   function writeSlot(kind, extra, savedAt) {
     if (!tizenFs()) return false;
-    const rev = (kind === "codes" ? revCodes : revState) + 1;
+    const rev = (kind === "codes" ? revCodes : kind === "strings" ? revStrings : revState) + 1;
     const next = pointerOf(kind) === "0" ? "1" : "0";
     let json;
     try { json = JSON.stringify(Object.assign({ rev: rev, savedAt: savedAt }, extra)); }
@@ -223,6 +229,7 @@
     if (!fileWrite(DIR + "/" + kind + "-" + next + ".json", json)) return false;
     if (!fileWrite(DIR + "/" + kind + ".slot", next)) return false;
     if (kind === "codes") revCodes = rev;
+    else if (kind === "strings") revStrings = rev;
     else revState = rev;
     return true;
   }
@@ -292,7 +299,6 @@
       settings: memory.settings,
       extensions: memory.extensions,
       prefs: memory.prefs,
-      strings: memory.strings,
       library: memory.library,
       history: memory.history,
       updates: memory.updates,
@@ -323,17 +329,46 @@
     }
     return okLib && okHist && okProg && okSet;
   }
+  function writeStringsNow() {
+    if (!loaded) return false;
+    let body;
+    try { body = JSON.stringify(memory.strings || {}); }
+    catch (e) { return false; }
+    if (stringsOnFile && body === stringsJson) return true;
+    const savedAt = Date.now();
+    const ok = writeSlot("strings", { strings: memory.strings || {} }, savedAt);
+    if (ok) {
+      stringsJson = body;
+      stringsOnFile = true;
+      return true;
+    }
+    return writeJson(LS.strings, memory.strings || {});
+  }
+  function loadStringsFile() {
+    const file = readSlot("strings");
+    if (!file || !plainObj(file.strings)) return false;
+    memory.strings = file.strings;
+    revStrings = Number(file.rev) || 0;
+    try { stringsJson = JSON.stringify(memory.strings); } catch (e) { stringsJson = null; }
+    stringsOnFile = true;
+    return true;
+  }
   function writeState() {
     if (!loaded) return false;
+    if (!stringsOnFile && memory.strings && Object.keys(memory.strings).length) writeStringsNow();
     memory.meta.lastAutoUpdate = currentStamp();
     const savedAt = Date.now();
     const ok = writeSlot("state", stateExtra(), savedAt);
+    // Il file è la copia che resta dopo la chiusura. localStorage e IndexedDB
+    // si riscrivono solo se il file non c'è: prima partivano tutti e tre a ogni
+    // tocco e bloccavano il thread principale.
+    if (ok) {
+      note("mly.savedAt", savedAt);
+      return true;
+    }
     const mirrored = mirrorState();
-    // Se il file c'è, vince lui (stesso istante). Se il file non si è scritto
-    // ma localStorage sì, il timbro più nuovo fa rileggere localStorage.
-    if (ok) note("mly.savedAt", savedAt);
-    else if (mirrored) note("mly.savedAt", savedAt + 1);
-    return ok;
+    if (mirrored) note("mly.savedAt", savedAt + 1);
+    return false;
   }
   function writeCodes() {
     if (!loaded) return false;
@@ -383,17 +418,37 @@
     const useFile = !!(file && fileAt >= lsStamp("mly.savedAt"));
     if (useFile) applyState(file);
     else await applyLegacy();
+    loadStringsFile();
     loaded = true;
-    await loadCodes();
-    if (!useFile) writeState();
+    if (!useFile) {
+      writeStringsNow();
+      writeState();
+    }
     ready = true;
+    // Il codice delle estensioni è il file grosso: nella pagina si legge dopo
+    // la prima schermata. Nei test, senza document.getElementById, si aspetta.
+    if (typeof document !== "undefined" && typeof document.getElementById === "function") {
+      codesReady = new Promise((resolve) => {
+        setTimeout(() => { Promise.resolve(loadCodes()).then(() => resolve(), () => resolve()); }, 0);
+      });
+    } else {
+      await loadCodes();
+    }
     return memory;
   }
   function flush() {
     if (!ready) return false;
+    if (stringsTimer) { clearTimeout(stringsTimer); stringsTimer = 0; writeStringsNow(); }
     const stateOk = writeState();
     const codesOk = writeCodes();
     return stateOk && codesOk;
+  }
+  function saveStrings() {
+    if (!loaded) return false;
+    if (typeof setTimeout !== "function") return writeStringsNow();
+    clearTimeout(stringsTimer);
+    stringsTimer = setTimeout(() => { stringsTimer = 0; writeStringsNow(); }, 200);
+    return true;
   }
 
   if (typeof document !== "undefined" && document.addEventListener) {
@@ -410,9 +465,10 @@
     init: init,
     flush: flush,
     saveSettings: function () { writeState(); },
-    saveExtensions: function () { writeCodes(); writeState(); },
+    saveExtensions: function () { writeCodes(); writeStringsNow(); writeState(); },
     savePrefs: function () { writeState(); },
-    saveStrings: function () { writeState(); },
+    saveStrings: function () { return saveStrings(); },
+    whenCodes: function () { return codesReady; },
     saveLibrary: function () { writeState(); },
     saveHistory: function () { writeState(); },
     saveUpdates: function () { writeState(); },

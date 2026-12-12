@@ -63,6 +63,13 @@
     if (!h) return false;
     return Object.keys(h).some((k) => /^(referer|referrer|origin|user-agent|cookie|cookie2)$/i.test(k) && h[k]);
   }
+  // Il tag video non può attaccare Referer, Origin o Cookie. Lo User-Agent
+  // è già quello del motore, quindi da solo non sposta il file su AVPlay.
+  function needsNativeHeaders(chosen) {
+    const h = chosen && chosen.headers;
+    if (!h) return false;
+    return Object.keys(h).some((k) => /^(referer|referrer|origin|cookie|cookie2)$/i.test(k) && h[k]);
+  }
 
   function pandaFirst(chosen) {
     const h = (chosen && chosen.headers) || {};
@@ -135,12 +142,46 @@
     return mode;
   }
 
-  function playWithAv(chosen, startMs) {
+  let avClock = 0;
+  function startAvClock() {
+    clearInterval(avClock);
+    avClock = setInterval(onTime, 1000);
+  }
+  function stopAvClock() {
+    clearInterval(avClock);
+    avClock = 0;
+  }
+  function releaseAv() {
+    stopAvClock();
+    usingAv = false;
+    setAvPlane(false);
     const av = window.webapis && window.webapis.avplay;
+    if (!av) return;
+    try { av.stop(); } catch (e) {}
+    try { av.close(); } catch (e) {}
+  }
+  function armSkip() {
+    if (!frame || frame._skipAsked) return;
+    frame._skipAsked = true;
+    loadSkipTimes(frame);
+  }
+
+  function playWithAv(chosen, startMs, onFail) {
+    const av = window.webapis && window.webapis.avplay;
+    let failed = false;
+    const fail = (msg) => {
+      if (failed) return;
+      failed = true;
+      releaseAv();
+      if (onFail && chosen && !chosen._avFailed) { chosen._avFailed = true; onFail(); return; }
+      showError(msg);
+    };
     if (!av || !chosen || !chosen.url) {
+      if (onFail) { onFail(); return; }
       showError("Il lettore Samsung non è disponibile: manca webapis.\n" + appDiag("hls.js", "webapis assente"));
       return;
     }
+    chosen._avTried = true;
     if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
     usingAv = true;
     setAvPlane(true);
@@ -156,9 +197,9 @@
       mode = applyAvHeaders(av, chosen);
       av.setListener({
         onbufferingstart: () => setWaiting(true),
-        onbufferingcomplete: () => { played = true; setWaiting(false); clearError(); },
+        onbufferingcomplete: () => { played = true; setWaiting(false); clearError(); armSkip(); },
         onstreamcompleted: () => onEnded(),
-        onerror: (eventType) => showError("Il lettore Samsung non ha aperto la diretta.\n" + appDiag("AVPlay", avCode(eventType) + " · " + mode)),
+        onerror: (eventType) => fail("Il lettore Samsung non ha aperto il flusso.\n" + appDiag("AVPlay", avCode(eventType) + " · " + mode)),
       });
       av.prepareAsync(() => {
         if (startMs > 3000) { try { av.seekTo(startMs); } catch (e) {} }
@@ -166,14 +207,15 @@
         played = true;
         setWaiting(false);
         clearError();
-      }, (err) => showError("Il lettore Samsung non ha preparato la diretta.\n" + appDiag("AVPlay", avCode(err) + " · " + mode)));
+        startAvClock();
+        armSkip();
+      }, (err) => fail("Il lettore Samsung non ha preparato il flusso.\n" + appDiag("AVPlay", avCode(err) + " · " + mode)));
     } catch (e) {
-      usingAv = false;
-      setAvPlane(false);
-      showError("Il lettore Samsung non ha aperto questo flusso.\n" + appDiag("AVPlay", avCode(e && e.message) + " · " + mode));
+      fail("Il lettore Samsung non ha aperto questo flusso.\n" + appDiag("AVPlay", avCode(e && e.message) + " · " + mode));
     }
   }
   let lastSave = 0;
+  let lastDisk = 0;
   let qualityOpen = false;
   let qualityIndex = 0;
   // Control row (Mangayomi-like overlay). -1 = keys drive the video directly.
@@ -283,10 +325,58 @@
     return "Video";
   }
 
+  function onTime() {
+    const now = Date.now();
+    if (now - lastSave > 2000) {
+      lastSave = now;
+      const disk = now - lastDisk > 15000;
+      if (disk) lastDisk = now;
+      remember(false, disk);
+    }
+    const sec = Math.floor(currentMs() / 1000);
+    if (sec !== onTime.sec) { onTime.sec = sec; paintChrome(); }
+  }
+  function onPlaying() { played = true; setWaiting(false); clearError(); paintChrome(); show(); armSkip(); }
+  function onPause() { remember(false); paintChrome(); }
+  function onWaiting() { setWaiting(true); }
+  function onCanPlay() { if (played) setWaiting(false); }
+  function onVideoError() {
+    if (!video || !video.getAttribute("src")) return;
+    const chosen = frame && frame.videos && frame.videos[frame.videoIndex];
+    if (chosen && hasStreamHeaders(chosen) && !chosen._avTried && !usingAv && avReady()) {
+      chosen._avTried = true;
+      playWithAv(chosen, frame.resumeFrom || 0);
+      return;
+    }
+    showError("Il video non è partito. " + headerNote());
+  }
+  function bindVideo(node) {
+    node.addEventListener("timeupdate", onTime);
+    node.addEventListener("ended", onEnded);
+    node.addEventListener("playing", onPlaying);
+    node.addEventListener("waiting", onWaiting);
+    node.addEventListener("canplay", onCanPlay);
+    node.addEventListener("pause", onPause);
+    node.addEventListener("seeked", paintChrome);
+    node.addEventListener("error", onVideoError);
+  }
+  function unbindVideo(node) {
+    if (!node) return;
+    node.removeEventListener("timeupdate", onTime);
+    node.removeEventListener("ended", onEnded);
+    node.removeEventListener("playing", onPlaying);
+    node.removeEventListener("waiting", onWaiting);
+    node.removeEventListener("canplay", onCanPlay);
+    node.removeEventListener("pause", onPause);
+    node.removeEventListener("seeked", paintChrome);
+    node.removeEventListener("error", onVideoError);
+  }
+
   function stop(noSave) {
     cancelNext();
     locked = false;
     if (!noSave && frame && (video || usingAv)) { try { remember(false); } catch (e) {} }
+    stopAvClock();
     qualityOpen = false;
     ctl = -1;
     subIndex = -1;
@@ -301,6 +391,7 @@
     usingAv = false;
     setAvPlane(false);
     if (video) {
+      unbindVideo(video);
       video.pause();
       video.removeAttribute("src");
       try { video.load(); } catch (e) {}
@@ -322,7 +413,7 @@
     return video && isFinite(video.duration) ? Math.floor(video.duration * 1000) : 0;
   }
 
-  function remember(done) {
+  function remember(done, disk) {
     if (!frame || !Mly.ui) return;
     let cur = currentMs();
     // While a resumed episode is still seeking, keep the saved position instead of 0.
@@ -330,7 +421,8 @@
       if (cur >= frame.resumeFrom - 5000) frame.resumeFrom = 0;
       else if (!done) cur = frame.resumeFrom;
     }
-    Mly.ui.rememberPlayback(frame, cur, durationMs(), !!done);
+    if (disk !== false) lastDisk = Date.now();
+    Mly.ui.rememberPlayback(frame, cur, durationMs(), !!done, disk);
   }
   function save() { if (frame) { try { remember(false); } catch (e) {} } }
   document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
@@ -433,11 +525,15 @@
     if (ctl >= 0 && !usable(btns[ctl])) ctl = btns.findIndex(usable);
     btns.forEach((btn, i) => btn.classList.toggle("is-focused", i === ctl));
     if (list) list.hidden = !qualityOpen;
+    if (!qualityOpen) paintChrome._qi = -1;
     if (qualityOpen && list) {
       [...list.querySelectorAll("button")].forEach((btn, i) => {
         btn.classList.toggle("is-focused", i === qualityIndex);
         btn.classList.toggle("is-current", frame && i === frame.videoIndex);
-        if (i === qualityIndex) btn.scrollIntoView({ block: "nearest" });
+        if (i === qualityIndex && paintChrome._qi !== qualityIndex) {
+          paintChrome._qi = qualityIndex;
+          btn.scrollIntoView({ block: "nearest" });
+        }
       });
     }
   }
@@ -493,17 +589,21 @@
   }
   async function isPlaceholderStream(url) {
     if (!stripchatContext(url) || !/\.m3u8(\?|$)/i.test(url)) return false;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 3000);
     try {
-      const text = await fetch(url, { credentials: "omit" }).then((r) => r.text());
+      const text = await fetch(url, { credentials: "omit", signal: ctrl.signal }).then((r) => r.text());
       if (isPlaceholderPlaylist(text, url)) return true;
       if (/#EXTINF:/i.test(text)) return false;
       const next = text.split(/\r?\n/).map((l) => l.trim()).find((l) => l && l.charAt(0) !== "#");
       if (!next) return false;
       const abs = new URL(next, url).href;
-      const nested = await fetch(abs, { credentials: "omit" }).then((r) => r.text());
+      const nested = await fetch(abs, { credentials: "omit", signal: ctrl.signal }).then((r) => r.text());
       return isPlaceholderPlaylist(nested, abs);
     } catch (e) {
       return false;
+    } finally {
+      clearTimeout(timer);
     }
   }
   function blockOfflineRoom() {
@@ -542,8 +642,24 @@
     const src = sourceFor(chosen);
     if (hlsBlob) { try { URL.revokeObjectURL(hlsBlob); } catch (e) {} hlsBlob = null; }
     if (src.blob) hlsBlob = src.url;
-    const useAv = Mly.memory.settings.useAvPlay && window.webapis && window.webapis.avplay && !/\.m3u8(\?|$)/i.test(url);
+    // Un MP4 che chiede Referer, Origin o Cookie non può partire nel tag video:
+    // si apre subito sul lettore Samsung. Se quello rifiuta il file, si torna al tag.
+    if (!src.hls && needsNativeHeaders(chosen) && avReady() && !chosen._avTried) {
+      playWithAv(chosen, startMs, () => playInBrowser(chosen, src, startMs));
+      return;
+    }
+    playInBrowser(chosen, src, startMs);
+  }
+
+  function playInBrowser(chosen, src, startMs) {
+    const url = chosen.url;
+    const useAv = !chosen._avTried && Mly.memory.settings.useAvPlay && window.webapis && window.webapis.avplay && !/\.m3u8(\?|$)/i.test(url);
     if (useAv) {
+      // Con Referer, Origin o Cookie si usa lo stesso invio header della diretta.
+      if (hasStreamHeaders(chosen)) {
+        playWithAv(chosen, startMs);
+        return;
+      }
       usingAv = true;
       const av = window.webapis.avplay;
       try {
@@ -556,13 +672,15 @@
         av.prepareAsync(() => {
           if (startMs > 3000) { try { av.seekTo(startMs); } catch (e) {} }
           av.play();
+          startAvClock();
+          armSkip();
         }, () => showError("Samsung AVPlay non riesce a preparare questo flusso."));
         return;
       } catch (e) {
         usingAv = false;
       }
     }
-    if (src.hls && pandaFirst(chosen) && avReady()) {
+    if (src.hls && pandaFirst(chosen) && avReady() && !chosen._avTried) {
       playWithAv(chosen, startMs);
       return;
     }
@@ -574,6 +692,15 @@
         testBandwidth: false,
         lowLatencyMode: false,
         liveDurationInfinity: true,
+        enableWorker: true,
+        maxBufferLength: 12,
+        maxMaxBufferLength: 20,
+        backBufferLength: 10,
+        manifestLoadingTimeOut: 8000,
+        levelLoadingTimeOut: 8000,
+        fragLoadingTimeOut: 8000,
+        fragLoadingMaxRetry: 2,
+        levelLoadingMaxRetry: 2,
       });
       hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
         const locked = lockHighest(hls);
@@ -706,23 +833,8 @@
       showError("Nessun flusso da riprodurre.");
       return;
     }
-    video.addEventListener("timeupdate", () => {
-      const now = Date.now();
-      if (now - lastSave > 2000) { lastSave = now; remember(false); }
-      paintChrome();
-    });
-    video.addEventListener("ended", onEnded);
-    video.addEventListener("playing", () => { played = true; setWaiting(false); clearError(); paintChrome(); show(); });
-    // Rotella all'avvio e anche durante il buffering (issue #9); sparisce appena ci sono fotogrammi.
-    video.addEventListener("waiting", () => setWaiting(true));
-    video.addEventListener("canplay", () => { if (played) setWaiting(false); });
-    video.addEventListener("pause", paintChrome);
-    // Dopo un salto il pulsante «Salta sigla» compare o sparisce subito.
-    video.addEventListener("seeked", paintChrome);
-    video.addEventListener("error", () => {
-      if (!video || !video.getAttribute("src")) return;
-      showError("Il video non è partito. " + headerNote());
-    });
+    // Rotella all'avvio e anche durante il buffering; sparisce appena ci sono fotogrammi.
+    bindVideo(video);
     const start = frame.startAt || 0;
     frame.startAt = 0;
     frame.resumeFrom = start > 3000 ? start : 0;
@@ -735,7 +847,6 @@
     loadSubtitles();
     show();
     remember(false);
-    loadSkipTimes(frame);
   }
 
   function seek(delta) {
@@ -946,7 +1057,7 @@
   }
 
   Mly.player = {
-    heightOf, bestIndex, lockHighest, attach, stop, isOpen, handleKey, probeHls, paintChrome,
+    heightOf, bestIndex, lockHighest, attach, stop, isOpen, handleKey, probeHls, paintChrome, isPlaceholderStream,
     chooseQuality, nextEpisode, prevEpisode, save, press, SKIP_INTRO_MS, isPlaceholderPlaylist, OFFLINE_ROOM,
     isLocked: () => locked,
     cleanTitle, activeSkip, doSkip, loadSkipTimes, startNextCountdown, cancelNext, nextCountdown: () => (nextTimer ? nextLeft : 0),

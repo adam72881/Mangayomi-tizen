@@ -2,7 +2,7 @@
    Library, Updates, History, Browse (Sources, Extensions, Migrate), More. */
 (function () {
   const Mly = (window.Mly = window.Mly || {});
-  const APP_VERSION = "0.3.13";
+  const APP_VERSION = "0.3.20";
   Mly.version = APP_VERSION;
   const STATUS = ["In corso", "Completato", "In pausa", "Cancellato", "Pubblicazione terminata"];
   const root = {
@@ -225,10 +225,40 @@
     if (!fid && !top() && was && stage().contains(was) && was.dataset.fid) fid = was.dataset.fid;
     stage().innerHTML = html;
     mountGrids();
+    markDescOverflow();
     if (top() && top().name === "player") Mly.player.attach(top());
     const rootEl = fid && document.querySelector('[data-fid="' + fid + '"]');
     const el = rootEl || stage().querySelector("[data-autofocus]") || stage().querySelector("[data-focus]");
     if (el) Mly.nav.focus(el);
+  }
+
+  // Il riassunto usa lo spazio libero della colonna. Se non ci sta, «Altro…».
+  function markDescOverflow() {
+    const el = document.querySelector("[data-fid=detail-desc]");
+    if (!el) return;
+    if (!el._ro && window.ResizeObserver) {
+      el._ro = new ResizeObserver(() => markDescOverflow());
+      el._ro.observe(el);
+    }
+    const open = el.classList.contains("is-open");
+    const clipped = !open && el.scrollHeight > el.clientHeight + 8;
+    if (el.classList.contains("is-clipped") !== clipped) el.classList.toggle("is-clipped", clipped);
+  }
+  // Aperto, Su e Giù scorrono il testo. Ai bordi il focus si sposta.
+  function scrollDesc(dir) {
+    const el = Mly.nav.current();
+    if (!el || el.dataset.fid !== "detail-desc" || !el.classList.contains("is-open")) return false;
+    const max = el.scrollHeight - el.clientHeight;
+    if (max <= 2) return false;
+    if (dir === "down" && el.scrollTop < max - 2) {
+      el.scrollTop = Math.min(max, el.scrollTop + Math.max(48, el.clientHeight * 0.6));
+      return true;
+    }
+    if (dir === "up" && el.scrollTop > 2) {
+      el.scrollTop = Math.max(0, el.scrollTop - Math.max(48, el.clientHeight * 0.6));
+      return true;
+    }
+    return false;
   }
 
   function mountGrids() {
@@ -249,11 +279,18 @@
           focusIndex: frame.focusIndex || 0,
           onIndex: (i) => {
             frame.focusIndex = i;
-            // Like Mangayomi: the next page loads by itself when the focus nears the end of the grid.
-            if (frame.hasNext && !frame.appending && i >= (frame.items || []).length - 12) {
-              frame.appending = true;
-              loadSource(frame, true).then(() => { frame.appending = false; }, () => { frame.appending = false; });
+            // Un aggiornamento che non ha aggiunto titoli non deve rilanciare il caricamento.
+            if (frame._quiet) { frame._quiet = false; return; }
+            if (nearEnd(frame, i)) loadSource(frame, true);
+          },
+          onEdge: (dir) => {
+            if (dir !== "down") return;
+            if (frame.pageError) {
+              const btn = document.querySelector('[data-fid="src-page-retry"]');
+              if (btn) Mly.nav.focus(btn);
+              return;
             }
+            if (frame.hasNext) loadSource(frame, true);
           },
           onActivate: (item) => openDetail(frame.sourceId, item.link, item),
         });
@@ -388,7 +425,15 @@
     if (!frame) paint(renderRoot(), null);
     // Entering a source, as in Mangayomi: focus on the Popolari/Ultimi tab while
     // it loads, then on the first cover. Never on the Cerca button at the top.
-    else if (frame.name === "source") paint(renderSource(frame), frame.loading ? (frame.tab === "search" ? "src-search" : "src-tab-" + frame.tab) : frame.error ? "src-retry" : frame.items.length ? "grid-source" : (frame.tab === "search" ? "src-search" : "src-tab-" + frame.tab));
+    else if (frame.name === "source") {
+      const fid = frame.loading ? (frame.tab === "search" ? "src-search" : "src-tab-" + frame.tab)
+        : frame.error ? "src-retry"
+        : frame.pageError ? "src-page-retry"
+        : frame.items.length ? "grid-source"
+        : frame.hasNext ? "src-page-retry"
+        : (frame.tab === "search" ? "src-search" : "src-tab-" + frame.tab);
+      paint(renderSource(frame), fid);
+    }
     else if (frame.name === "detail") paint(renderDetail(frame), "detail-play");
     else if (frame.name === "player") paint(renderPlayer(frame), null);
     else if (frame.name === "prefs") paint(renderPrefs(frame), null);
@@ -614,7 +659,7 @@
   }
 
   function renderAbout() {
-    return screen("about", "Informazioni", '<div class="prose"><p>Mangayomi per TV Samsung. Libreria anime, estensioni e lettore, con la stessa API delle estensioni di Mangayomi.</p><p>Versione ' + APP_VERSION + '</p><p>Questa TV non ha una WebView separata: Cookie, Referer e User-Agent non si impostano dalle estensioni. Per Chaturbate, «Accesso» apre la pagina del sito in questa app: la verifica dell\'età o il login restano salvati. Non si aggirano.</p><p>La riproduzione parte alla qualità più alta. Per HLS si usa la variante più alta, non Auto. PandaTV parte sul lettore Samsung, che può inviare Referer e Origin. Le altre sorgenti restano su hls.js finché la playlist si apre.</p><p>Le estensioni arrivano dai repository indicati in Altro › Sfoglia.</p></div>', "");
+    return screen("about", "Informazioni", '<div class="prose"><p>Mangayomi per TV Samsung. Libreria anime, estensioni e lettore, con la stessa API delle estensioni di Mangayomi.</p><p>Versione ' + APP_VERSION + '</p><p>Web apre il sito in questa app, come la WebView del telefono: il controllo del browser si fa lì e i cookie restano, con lo stesso User-Agent. Se una GET ha bisogno di Referer, Origin o Cookie e il motore riceve un rifiuto, la rifà il download della TV. Gli script girano sulla pagina scaricata. Un token che esiste solo sull\'origine del sito (Gofile) da qui non si ottiene: la TV non installa un pacchetto nativo.</p><p>La riproduzione parte alla qualità più alta. Per HLS si usa la variante più alta, non Auto. PandaTV parte sul lettore Samsung. Un MP4 che chiede Referer, Origin o Cookie parte sul lettore Samsung; HLS resta su hls.js finché la rete non lo rifiuta.</p><p>Le estensioni arrivano dai repository indicati in Altro › Sfoglia.</p></div>', "");
   }
 
   function renderPlayerSettings() {
@@ -657,8 +702,7 @@
     const tabs = '<div class="pills"><button type="button" class="pill' + (frame.tab === "popular" ? " is-on" : "") + '" data-focus data-fid="src-tab-popular" data-down="grid-source"' + (frame.tab === "popular" ? " data-autofocus" : "") + ' data-act="src-tab" data-tab="popular">Popolari</button>' +
       (frame.supportsLatest !== false ? '<button type="button" class="pill' + (frame.tab === "latest" ? " is-on" : "") + '" data-focus data-fid="src-tab-latest" data-down="grid-source"' + (frame.tab === "latest" ? " data-autofocus" : "") + ' data-act="src-tab" data-tab="latest">Ultimi</button>' : "") +
       "</div>";
-    const cb = isChaturbate(frame.sourceId);
-    const tools = '<div class="top-actions"><button type="button" class="text-btn" data-focus data-fid="src-search" data-act="src-search">Cerca</button><button type="button" class="text-btn" data-focus data-fid="src-filter" data-act="src-filter">Filtri</button><button type="button" class="text-btn" data-focus data-act="open-prefs" data-id="' + esc(frame.sourceId) + '">Impostazioni</button><button type="button" class="text-btn" data-focus data-act="' + (cb ? "cb-auth" : "no-webview") + '">' + (cb ? "Accesso" : "Web") + "</button></div>";
+    const tools = '<div class="top-actions"><button type="button" class="text-btn" data-focus data-fid="src-search" data-act="src-search">Cerca</button><button type="button" class="text-btn" data-focus data-fid="src-filter" data-act="src-filter">Filtri</button><button type="button" class="text-btn" data-focus data-act="open-prefs" data-id="' + esc(frame.sourceId) + '">Impostazioni</button><button type="button" class="text-btn" data-focus data-act="cb-auth">Web</button></div>';
     let body = tabs;
     if (frame.tab === "search") {
       const parts = [];
@@ -669,10 +713,10 @@
     }
     if (frame.loading) body += '<div class="empty"><h2>Caricamento…</h2></div>';
     else if (frame.error) body += '<div class="empty"><h2>Impossibile caricare la sorgente</h2><p>' + esc(frame.error) + '</p>' + accessButtons(frame.sourceId, frame.error, true) + '<p class="row-meta">Versione ' + APP_VERSION + "</p></div>";
-    else if (!frame.items.length) body += '<div class="empty"><h2>Nessun risultato</h2></div>';
+    else if (!frame.items.length) body += '<div class="empty"><h2>Nessun risultato</h2>' + (frame.hasNext ? '<button type="button" class="primary" data-focus data-fid="src-page-retry" data-autofocus data-act="page-retry">Riprova</button>' : "") + "</div>";
     else {
       body += '<div id="grid-source" class="vgrid-host" data-mount="source" data-focus data-grid="1" data-fid="grid-source" data-up="' + (frame.tab === "search" ? "src-search" : "src-tab-" + frame.tab) + '" data-autofocus tabindex="0"></div>';
-      if (frame.hasNext) body += '<div class="footer-row"><button type="button" class="text-btn" data-focus data-act="more" data-up="grid-source">Carica altro</button></div>';
+      body += sourceStatusHtml(frame);
     }
     return '<section class="screen" data-screen="source"><header class="top"><h1>' + esc(src.name) + "</h1>" + tools + "</header>" + body + "</section>";
   }
@@ -685,6 +729,33 @@
     web: '<svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm6.93 6h-2.95a15.65 15.65 0 0 0-1.38-3.56A8.03 8.03 0 0 1 18.93 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56A7.99 7.99 0 0 1 5.08 16zm2.95-8H5.08a7.99 7.99 0 0 1 4.33-3.56A15.65 15.65 0 0 0 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2s.07-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z"/></svg>',
     migrate: '<svg viewBox="0 0 24 24"><path d="M6.99 11L3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z"/></svg>',
   };
+  // Righe «Chiave: valore» in testa alla descrizione (prima della trama), di
+  // qualunque estensione. Il resto resta la trama.
+  function leadFields(text) {
+    const raw = String(text || "").replace(/\r\n/g, "\n").trim();
+    if (!raw) return { fields: [], plot: "" };
+    const blocks = raw.split(/\n\s*\n/);
+    const pieces = blocks[0].split(/\n| · /).map((s) => s.trim()).filter(Boolean);
+    if (!pieces.length) return { fields: [], plot: raw };
+    const fields = [];
+    for (const piece of pieces) {
+      const m = piece.match(/^([^:\n]{1,32}):\s+(\S.*)$/);
+      if (!m || m[1].trim().split(/\s+/).length > 4) return { fields: [], plot: raw };
+      fields.push({ key: m[1].trim(), value: m[2].trim() });
+    }
+    return { fields, plot: blocks.slice(1).join("\n\n").trim() };
+  }
+  function isAltField(key) { return /alternativ/i.test(key); }
+  function factsHtml(fields) {
+    if (!fields.length) return "";
+    const alt = fields.filter((f) => isAltField(f.key));
+    const rest = fields.filter((f) => !isAltField(f.key));
+    let html = "";
+    if (rest.length) html += '<p class="fact-line">' + esc(rest.map((f) => f.key + ": " + f.value).join("   ·   ")) + "</p>";
+    alt.forEach((f) => { html += '<p class="fact-alt">' + esc(f.key + ": " + f.value) + "</p>"; });
+    return '<div class="detail-facts">' + html + "</div>";
+  }
+
   function renderDetail(frame) {
     const src = sourceOf(frame.sourceId) || {};
     const manga = frame.manga || frame.preview || {};
@@ -703,16 +774,17 @@
     const actions = [
       act("toggle-lib", inLib ? "In libreria" : "Aggiungi alla libreria", inLib ? DICON.heartOn : DICON.heart, "detail-lib"),
       inLib ? act("detail-cats", "Categorie", DICON.label, "detail-cats") : "",
-      act(isChaturbate(frame.sourceId) ? "cb-auth" : "no-webview", isChaturbate(frame.sourceId) ? "Accesso" : "Web", DICON.web, "detail-web"),
+      act("cb-auth", "Web", DICON.web, "detail-web"),
       inLib ? act("detail-migrate", "Migra", DICON.migrate, "detail-migrate") : "",
     ].join("");
     const cover = Mly.grid.thumb(image);
     // I tag si possono premere: cercano quel genere nella sorgente, come in Mangayomi.
     const tags = genres.length ? '<div class="genres">' + genres.map((g) => '<button type="button" class="tag" data-focus data-act="detail-tag" data-tag="' + esc(g) + '">' + esc(g) + "</button>").join("") + "</div>" : "";
-    const left = '<div class="detail-hero">' + (cover ? '<img class="detail-cover" alt="" width="220" height="320" src="' + esc(cover) + '">' : '<div class="detail-cover"></div>') + '<div class="detail-info"><h1>' + esc(name) + "</h1><p class=\"meta\">" + esc(meta) + "</p>" + tags + "</div></div>" +
+    const split = leadFields(manga.description || "");
+    const left = '<div class="detail-hero">' + (cover ? '<img class="detail-cover" alt="" width="220" height="320" src="' + esc(cover) + '">' : '<div class="detail-cover"></div>') + '<div class="detail-info"><h1>' + esc(name) + "</h1><p class=\"meta\">" + esc(meta) + "</p>" + tags + factsHtml(split.fields) + "</div></div>" +
       '<button type="button" class="primary-action" data-focus data-autofocus data-fid="detail-play" data-act="detail-play">' + DICON.play + "<span>" + esc(choice.label) + "</span></button>" +
       '<div class="dactions">' + actions + "</div>" +
-      "<p class=\"desc\">" + esc(manga.description || "") + "</p>";
+      (split.plot ? '<div class="desc' + (frame.descOpen ? " is-open" : "") + '" data-focus data-fid="detail-desc" data-act="detail-desc" tabindex="0">' + esc(split.plot) + '<span class="desc-more">Altro…</span></div>' : "");
     let right;
     if (frame.loading && !chapters.length) right = '<div class="empty"><h2>Caricamento…</h2></div>';
     else if (frame.error && !chapters.length) right = '<div class="empty"><p>' + esc(frame.error) + "</p>" + accessButtons(frame.sourceId, frame.error, false) + '<p class="row-meta">Versione ' + APP_VERSION + "</p></div>";
@@ -1006,35 +1078,135 @@
     loadSource(frame, false);
   }
 
+  // true / "true" / 1: la fonte ha un'altra pagina. Una lista vuota non chiude
+  // il catalogo: Recenti di AnimeWorld toglie le serie già viste e può
+  // rispondere con zero titoli e hasNextPage ancora vero.
+  function hasNextPage(res) {
+    if (!res) return false;
+    const v = res.hasNextPage != null ? res.hasNextPage : res.hasNext;
+    return v === true || v === 1 || v === "1" || v === "true";
+  }
+  function freshItems(have, list) {
+    const seen = {};
+    (have || []).forEach((it) => { if (it && it.link) seen[it.link] = true; });
+    const out = [];
+    (list || []).forEach((it) => {
+      if (!it) return;
+      if (it.link && seen[it.link]) return;
+      if (it.link) seen[it.link] = true;
+      out.push(it);
+    });
+    return out;
+  }
+  // Ultime due righe, con le colonne vere. Un numero fisso di titoli lasciava
+  // fuori l'ultima riga quando le copertine per riga sono tante.
+  function nearEnd(frame, i) {
+    const n = (frame.items || []).length;
+    if (!frame.hasNext || frame.appending || frame.loading || frame.pageError || n < 1 || i < 0) return false;
+    const host = document.getElementById("grid-source");
+    const cols = Math.max(1, (host && host._grid && host._grid.cols) || 1);
+    const lastRow = Math.floor((n - 1) / cols);
+    return Math.floor(i / cols) >= lastRow - 1;
+  }
+  function sourceStatusHtml(frame) {
+    if (frame.appending) return '<div class="source-status" id="source-status" role="status"><p>Caricamento…</p></div>';
+    if (frame.pageError) {
+      return '<div class="source-status" id="source-status"><p>' + esc(frame.pageError) + '</p><button type="button" class="text-btn" data-focus data-fid="src-page-retry" data-act="page-retry" data-up="grid-source">Riprova</button></div>';
+    }
+    if (frame.hasNext) return '<div class="source-status" id="source-status"><button type="button" class="text-btn" data-focus data-act="more" data-up="grid-source">Carica altro</button></div>';
+    return '<div class="source-status" id="source-status"></div>';
+  }
+  function paintSourceStatus(frame) {
+    const el = document.getElementById("source-status");
+    if (!el) return false;
+    el.outerHTML = sourceStatusHtml(frame);
+    if (frame.pageError) {
+      const btn = document.querySelector('[data-fid="src-page-retry"]');
+      if (btn) Mly.nav.focus(btn);
+    }
+    return true;
+  }
+
   async function loadSource(frame, append) {
+    if (append && frame.appending) return;
+    if (Mly.db && Mly.db.whenCodes) { try { await Mly.db.whenCodes(); } catch (e) {} }
+    try { frame.supportsLatest = Mly.ext.supportsLatest(frame.sourceId); } catch (e) {}
+    frame.loadGen = (frame.loadGen || 0) + 1;
+    const gen = frame.loadGen;
+    const live = () => frame.loadGen === gen && top() === frame;
+    frame.appending = !!append;
     frame.loading = !append;
-    frame.error = "";
-    if (!append) render();
-    const page = append ? frame.page + 1 : 1;
+    frame.pageError = "";
+    if (!append) {
+      frame.error = "";
+      render();
+    } else if (!paintSourceStatus(frame)) {
+      render();
+    }
+    let page = append ? (frame.page || 1) + 1 : 1;
+    let added = 0;
+    let skips = 0;
     try {
-      let res;
-      if (frame.tab === "latest") res = await Mly.ext.call(frame.sourceId, "getLatestUpdates", (e) => e.getLatestUpdates(page));
-      else if (frame.tab === "search") res = await Mly.ext.call(frame.sourceId, "search", (e) => e.search(frame.query || "", page, frame.filters || []));
-      else res = await Mly.ext.call(frame.sourceId, "getPopular", (e) => e.getPopular(page));
-      if (top() !== frame) return;
-      const list = ((res && res.list) || []).map((item) => ({
-        name: item.name || "",
-        link: item.link || "",
-        imageUrl: absUrl((sourceOf(frame.sourceId) || {}).baseUrl, item.imageUrl || ""),
-      }));
-      frame.page = page;
-      frame.hasNext = !!(res && res.hasNextPage && list.length);
-      frame.items = append ? frame.items.concat(list) : list;
+      for (;;) {
+        let res;
+        if (frame.tab === "latest") res = await Mly.ext.call(frame.sourceId, "getLatestUpdates", (e) => e.getLatestUpdates(page));
+        else if (frame.tab === "search") res = await Mly.ext.call(frame.sourceId, "search", (e) => e.search(frame.query || "", page, frame.filters || []));
+        else res = await Mly.ext.call(frame.sourceId, "getPopular", (e) => e.getPopular(page));
+        if (!live()) return;
+        const list = ((res && res.list) || []).map((item) => ({
+          name: item.name || "",
+          link: item.link || "",
+          imageUrl: absUrl((sourceOf(frame.sourceId) || {}).baseUrl, item.imageUrl || ""),
+        }));
+        if (!list.length) {
+          const note = Mly.runtime.blockNote();
+          if (note) throw new Error(note);
+        }
+        const hasNext = hasNextPage(res);
+        const base = append ? frame.items : [];
+        const fresh = freshItems(base, list);
+        if (!fresh.length && hasNext && skips < 8) {
+          skips += 1;
+          frame.page = page;
+          page += 1;
+          continue;
+        }
+        frame.page = page;
+        frame.hasNext = hasNext;
+        frame.items = append ? frame.items.concat(fresh) : fresh;
+        added = fresh.length;
+        break;
+      }
+      if (!live()) return;
       frame.loading = false;
+      frame.appending = false;
       if (!frame.items.length) {
         const note = Mly.runtime.blockNote();
         if (note) frame.error = note;
       }
+      const host = document.getElementById("grid-source");
+      if (append && host && host._grid && !frame.error) {
+        host._grid.setItems(frame.items, true);
+        paintSourceStatus(frame);
+        const cur = Mly.nav.current();
+        const lost = !cur || !document.contains(cur);
+        if (lost && added === 0) frame._quiet = true;
+        if (lost) Mly.nav.focus(host);
+        else if (added > 0 && nearEnd(frame, host._grid.index)) loadSource(frame, true);
+        return;
+      }
       render();
     } catch (e) {
-      if (top() !== frame) return;
+      if (!live()) return;
       frame.loading = false;
-      frame.error = e.message || String(e);
+      frame.appending = false;
+      const msg = e.message || String(e);
+      if (append && frame.items.length) {
+        frame.pageError = "Pagina successiva non caricata. " + msg;
+        if (!paintSourceStatus(frame)) render();
+        return;
+      }
+      frame.error = msg;
       render();
     }
   }
@@ -1204,7 +1376,7 @@
     paintDialog();
   }
 
-  function rememberPlayback(frame, positionMs, durationMs, done) {
+  function rememberPlayback(frame, positionMs, durationMs, done, disk) {
     const key = seriesKey(frame.sourceId, frame.seriesLink);
     const prev = Mly.memory.progress[key] || { watched: {} };
     const ep = frame.episodes[frame.episodeIndex];
@@ -1222,7 +1394,6 @@
     prev.durationMs = durationMs;
     prev.at = Date.now();
     Mly.memory.progress[key] = prev;
-    Mly.db.saveProgress();
     const entry = {
       id: frame.sourceId + "|" + ep.url,
       sourceId: frame.sourceId,
@@ -1237,14 +1408,15 @@
       at: Date.now(),
     };
     Mly.memory.history = [entry].concat(Mly.memory.history.filter((h) => h.id !== entry.id)).slice(0, 200);
-    Mly.db.saveHistory();
     if (prev.watched[ep.url]) {
       Mly.memory.updates = Mly.memory.updates.filter((u) => !(u.seriesLink === frame.seriesLink && u.episodeUrl === ep.url));
-      Mly.db.saveUpdates();
       updateRail();
     }
     const saved = findLibrary(frame.sourceId, frame.seriesLink);
-    if (saved) { saved.lastReadAt = Date.now(); Mly.db.saveLibrary(); }
+    if (saved) saved.lastReadAt = Date.now();
+    // Libreria, cronologia, progresso e aggiornamenti stanno nello stesso file:
+    // una scrittura sola, non quattro flush di tutto lo stato.
+    if (disk !== false) Mly.db.saveProgress();
   }
 
   async function playEpisode(frame, episodeIndex, startAt) {
@@ -1578,8 +1750,18 @@
       paintFilters();
       return;
     }
-    if (act === "more") { loadSource(frame, true); return; }
+    if (act === "more" || act === "page-retry") { loadSource(frame, true); return; }
     if (act === "src-retry") { loadSource(frame, false); return; }
+    if (act === "detail-desc") {
+      frame.descOpen = !frame.descOpen;
+      const el = document.querySelector("[data-fid=detail-desc]");
+      if (el) {
+        el.classList.toggle("is-open", !!frame.descOpen);
+        if (!frame.descOpen) el.scrollTop = 0;
+        markDescOverflow();
+      }
+      return;
+    }
     if (act === "detail-play") {
       const chapters = chaptersOf(frame.manga || {});
       const choice = resumeChoice(frame.sourceId, frame.link, chapters);
@@ -1614,20 +1796,7 @@
       render();
       return;
     }
-    if (act === "cb-auth") { openChaturbate(); return; }
-    if (act === "no-webview") {
-      if (frame && (isChaturbate(frame.sourceId) || /chaturbate/i.test(frame.error || ""))) { openChaturbate(); return; }
-      const src = frame ? sourceOf(frame.sourceId) : null;
-      const url = frame && frame.link ? absUrl(src && src.baseUrl, frame.link) : (src && src.baseUrl) || "";
-      const fallback = () => openDialog("Nessuna WebView", "Questa TV non ha WebView. Apri la pagina da telefono o computer" + (url ? ": " + url : "."));
-      // Sulla TV la pagina si apre nel browser di sistema (Samsung Internet). Serve solo a
-      // vederla: il login fatto lì resta nel browser e non sblocca le estensioni.
-      if (!url || !/^https?:/i.test(url) || !(window.tizen && tizen.application && tizen.ApplicationControl)) { fallback(); return; }
-      try {
-        tizen.application.launchAppControl(new tizen.ApplicationControl("http://tizen.org/appcontrol/operation/view", url, null, null, null), null, () => {}, fallback);
-      } catch (e) { fallback(); }
-      return;
-    }
+    if (act === "cb-auth" || act === "no-webview") { openSite(frame); return; }
     if (act === "mig-title") { root.migrate.entryId = el.dataset.id; root.migrate.step = 1; render(); return; }
     if (act === "mig-source") { root.migrate.sourceId = el.dataset.id; root.migrate.step = 2; runMigrateSearch(); return; }
     if (act === "close-dialog") { root.dialog = null; paintDialog(); return; }
@@ -1807,7 +1976,9 @@
     }
     if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") {
       e.preventDefault();
-      Mly.nav.move(e.key.replace("Arrow", "").toLowerCase());
+      const dir = e.key.replace("Arrow", "").toLowerCase();
+      if ((dir === "up" || dir === "down") && scrollDesc(dir)) return;
+      Mly.nav.move(dir);
       return;
     }
     if (e.key === "Enter" || e.key === " ") {
@@ -1856,53 +2027,52 @@
     }, delayMs == null ? 20000 : delayMs);
   }
 
-  function isChaturbate(sourceId) {
-    const src = sourceOf(sourceId);
-    return !!(src && /chaturbate/i.test((src.baseUrl || "") + " " + (src.name || "")));
-  }
   function asksAccess(error) {
     return /verifica|età|eta\b|yoti|webview|browser|accesso|login|controllo/i.test(error || "");
   }
   function showAccesso(sourceId, error) {
-    const err = error || "";
-    if (!asksAccess(err)) return false;
-    return isChaturbate(sourceId) || /chaturbate/i.test(err);
+    return asksAccess(error || "");
   }
-  // Accesso è il primo pulsante e ha il focus: OK del telecomando lo apre.
-  // Apre la pagina dentro questa app, così i cookie restano quelli dell'estensione.
+  // Web è il primo pulsante: la pagina del sito si apre in questa app.
   function accessButtons(sourceId, error, retryFid) {
     const retry = '<button type="button" class="primary" data-focus data-fid="' + (retryFid ? "src-retry" : "detail-refresh") + '" data-act="' + (retryFid ? "src-retry" : "detail-refresh") + '">Riprova</button>';
     if (!showAccesso(sourceId, error)) {
       return '<div class="button-row">' + retry.replace("<button ", "<button data-autofocus ") + "</div>";
     }
-    const go = '<button type="button" class="primary" data-focus data-fid="src-auth" data-autofocus data-act="cb-auth">Accesso</button>';
+    const go = '<button type="button" class="primary" data-focus data-fid="src-auth" data-autofocus data-act="cb-auth">Web</button>';
     return '<div class="button-row">' + go + retry + "</div>";
   }
-  function afterChaturbate() {
-    try { sessionStorage.removeItem("mly.cbReturn"); } catch (e) {}
+  function afterSite() {
+    try { sessionStorage.removeItem("mly.siteReturn"); sessionStorage.removeItem("mly.cbReturn"); } catch (e) {}
     const frame = top();
     if (frame && frame.name === "source") loadSource(frame, false);
     else if (frame && frame.name === "detail") refreshDetail(frame);
   }
-  // La verifica (Yoti, anche col QR del telefono) e il login si fanno nella pagina
-  // del sito, dentro questa app: i cookie restano nel suo motore, non nel browser della TV.
-  function openChaturbate() {
+  // Come la WebView del telefono: la pagina è questo stesso motore.
+  // Il controllo (Cloudflare, età, login) gira lì. I cookie e lo User-Agent
+  // restano quelli delle richieste dopo, con credentials. Indietro torna all'app.
+  function openSite(frame) {
     Mly.memory.settings.siteCookies = true;
     try { Mly.db.saveSettings(); } catch (e) {}
-    try { sessionStorage.setItem("mly.cbReturn", "1"); } catch (e) {}
-    const url = "https://chaturbate.com/";
+    const src = frame ? sourceOf(frame.sourceId) : null;
+    const url = frame && frame.link ? absUrl(src && src.baseUrl, frame.link) : ((src && src.baseUrl) || "");
+    if (!url || !/^https?:/i.test(url)) {
+      openDialog("Web", "Questa schermata non ha un indirizzo da aprire.");
+      return;
+    }
+    try { sessionStorage.setItem("mly.siteReturn", "1"); } catch (e) {}
     if (window.tizen && tizen.application) {
       location.assign(url);
       return;
     }
-    const popup = window.open(url, "mly-cb");
+    const popup = window.open(url, "mly-sito");
     if (popup) {
       const timer = setInterval(() => {
         let gone = false;
         try { gone = popup.closed; } catch (e) { gone = true; }
         if (!gone) return;
         clearInterval(timer);
-        afterChaturbate();
+        afterSite();
       }, 800);
       return;
     }
@@ -1927,9 +2097,9 @@
     document.getElementById("app").addEventListener("click", onClick);
     window.addEventListener("pageshow", () => {
       let flag = "";
-      try { flag = sessionStorage.getItem("mly.cbReturn") || ""; } catch (e) {}
+      try { flag = sessionStorage.getItem("mly.siteReturn") || sessionStorage.getItem("mly.cbReturn") || ""; } catch (e) {}
       if (flag !== "1") return;
-      afterChaturbate();
+      afterSite();
     });
     selectTab("library", false);
     scheduleAutoUpdate();
