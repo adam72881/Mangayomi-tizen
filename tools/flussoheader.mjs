@@ -131,10 +131,48 @@ const av = await ev(`(async () => {
   });
   for (let i = 0; i < 40 && !calls.some((c) => c[0] === "open"); i++) await new Promise((r) => setTimeout(r, 250));
   const custom = calls.find((c) => c[0] === "CUSTOM_MESSAGE");
-  return { calls: calls.map((c) => c[0]), header: custom ? String(custom[1]).slice(0, 220) : "" };
+  const videoSrc = document.getElementById("player-video").getAttribute("src") || "";
+  return { calls: calls.map((c) => c[0]), header: custom ? String(custom[1]).slice(0, 220) : "", videoSrc };
 })()`);
-ok("il 403 del video Erome passa ad AVPlay", av && av.calls.includes("open") && av.calls.includes("play"), av);
+ok("MP4 con Referer parte su AVPlay senza il tag video", av && av.calls.includes("open") && av.calls.includes("play") && !av.videoSrc, av);
 ok("AVPlay riceve il Referer", av && /erome\.com/.test(av.header || ""), av);
+
+const hlsProbe = await ev(`(async () => {
+  const opens = [];
+  const prev = window.webapis.avplay.open;
+  window.webapis.avplay.open = (u) => { opens.push(u); return prev.call(window.webapis.avplay, u); };
+  let cfg = null;
+  function Hls(o) { cfg = o; }
+  Hls.isSupported = () => true;
+  Hls.Events = { MANIFEST_PARSED: "m", LEVEL_LOADED: "l", ERROR: "e" };
+  Hls.prototype.on = function () { return this; };
+  Hls.prototype.attachMedia = function () {};
+  Hls.prototype.loadSource = function () {};
+  Hls.prototype.destroy = function () {};
+  window.Hls = Hls;
+  Mly.player.attach({
+    name: "hls", title: "hls", sourceId: "1", link: "/h",
+    videos: [{ url: "https://example.test/a.m3u8", quality: "1080p", headers: { "Referer": "https://example.test/" } }],
+    episodes: [], episodeIndex: 0, startAt: 0
+  });
+  await new Promise((r) => setTimeout(r, 80));
+  return { worker: cfg && cfg.enableWorker, buffer: cfg && cfg.maxBufferLength, back: cfg && cfg.backBufferLength, frag: cfg && cfg.fragLoadingTimeOut, opens };
+})()`);
+ok("HLS con Referer resta su hls.js, buffer corto", hlsProbe && hlsProbe.worker === true && hlsProbe.buffer === 12 && hlsProbe.back === 10 && hlsProbe.frag === 8000 && hlsProbe.opens.length === 0, hlsProbe);
+
+const hung = await ev(`(async () => {
+  const orig = window.fetch;
+  window.fetch = (_u, init) => new Promise((_res, rej) => {
+    const signal = init && init.signal;
+    if (signal && signal.aborted) { rej(new DOMException("aborted", "AbortError")); return; }
+    if (signal) signal.addEventListener("abort", () => rej(new DOMException("aborted", "AbortError")));
+  });
+  const t = Date.now();
+  const v = await Mly.player.isPlaceholderStream("https://stripchat.com/room.m3u8");
+  window.fetch = orig;
+  return { v, ms: Date.now() - t };
+})()`);
+ok("il controllo Stripchat non aspetta oltre 3 secondi", hung && hung.v === false && hung.ms >= 2500 && hung.ms < 5000, hung);
 
 console.log("Totale:", pass, "PASS,", fail, "FAIL");
 ws.close();

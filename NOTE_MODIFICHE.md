@@ -2,7 +2,15 @@
 
 Questo è l'unico file con le modifiche di ogni versione e lo stato attuale. `docs/STATO_E_PIANO.md` resta come diario storico dei primi passi (ambiente, firma, installazione).
 
-## Stato attuale (v0.3.16)
+## Stato attuale (v0.3.17)
+
+- Le copertine sono un `<img src>` sulla miniatura, non un download. Se la griglia non ha ancora altezza non parte nessun caricamento: prima, con altezza 0, partivano tutte le righe insieme. Ora ne partono quattro alla volta; una che non risponde non tiene le altre. La miniatura che fallisce non viene sostituita dall'originale a piena risoluzione. Le immagini già lette restano in memoria (48): tornando sulla lista non si riscaricano. Quelle uscite di vista, ancora in volo, vengono interrotte.
+- Il punto di visione si aggiorna in memoria ogni 2 s e si scrive su disco ogni 15 s, e subito in pausa, in chiusura e quando la pagina si nasconde. Prima la scrittura del file intero cadeva nel mezzo della visione.
+- Un MP4 che chiede Referer, Origin o Cookie parte sul lettore Samsung, che quegli header li può inviare. Il tag video, che non può, non viene più tentato prima. Se il lettore Samsung rifiuta il file, si usa il tag video. HLS resta su hls.js (PandaTV ancora subito su AVPlay), con il demux nel worker, il buffer avanti a 12 s e quello indietro a 10 s, e i timeout di rete a 8 s. La qualità più alta non cambia.
+- Il controllo del segnaposto Stripchat non aspetta oltre 3 s, e la ricerca dei tempi di sigla parte dopo il primo fotogramma, non insieme all'apertura del flusso.
+- La barra dei comandi, da nascosta, non resta disegnata sopra il video: `visibility` la toglie. Lo scorrimento del foglio qualità avviene solo quando cambia la riga.
+
+## Stato precedente (v0.3.16)
 
 - La 0.3.13 scriveva, a ogni salvataggio, tutto lo stato sul file con `sync()` e di nuovo su localStorage e IndexedDB. Il punto di visione lo faceva quattro volte ogni due secondi, e ogni `setString` di un'estensione rifaceva il file intero, cache comprese. Sul telecomando e sulle liste il thread restava bloccato. Ora il file è uno solo per libreria, cronologia e progresso; le stringhe delle estensioni stanno in un altro file e si scrivono al massimo ogni 200 ms; `sync()` prima di `close()` non c'è più. Il codice delle estensioni non blocca la prima schermata.
 - Il lettore riagganciava i listener a ogni apertura, senza toglierli: ogni video in più ridisegnava la barra e riscriveva il disco. Ora i listener sono uno, e la barra si aggiorna quando cambia il secondo.

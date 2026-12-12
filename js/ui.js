@@ -2,7 +2,7 @@
    Library, Updates, History, Browse (Sources, Extensions, Migrate), More. */
 (function () {
   const Mly = (window.Mly = window.Mly || {});
-  const APP_VERSION = "0.3.16";
+  const APP_VERSION = "0.3.17";
   Mly.version = APP_VERSION;
   const STATUS = ["In corso", "Completato", "In pausa", "Cancellato", "Pubblicazione terminata"];
   const root = {
@@ -614,7 +614,7 @@
   }
 
   function renderAbout() {
-    return screen("about", "Informazioni", '<div class="prose"><p>Mangayomi per TV Samsung. Libreria anime, estensioni e lettore, con la stessa API delle estensioni di Mangayomi.</p><p>Versione ' + APP_VERSION + '</p><p>Web apre il sito in questa app, come la WebView del telefono: il controllo del browser si fa lì e i cookie restano, con lo stesso User-Agent. Se una GET ha bisogno di Referer, Origin o Cookie e il motore riceve un rifiuto, la rifà il download della TV. Gli script girano sulla pagina scaricata. Un token che esiste solo sull\'origine del sito (Gofile) da qui non si ottiene: la TV non installa un pacchetto nativo.</p><p>La riproduzione parte alla qualità più alta. Per HLS si usa la variante più alta, non Auto. PandaTV parte sul lettore Samsung. Un file che chiede Referer e non parte nel browser passa al lettore Samsung.</p><p>Le estensioni arrivano dai repository indicati in Altro › Sfoglia.</p></div>', "");
+    return screen("about", "Informazioni", '<div class="prose"><p>Mangayomi per TV Samsung. Libreria anime, estensioni e lettore, con la stessa API delle estensioni di Mangayomi.</p><p>Versione ' + APP_VERSION + '</p><p>Web apre il sito in questa app, come la WebView del telefono: il controllo del browser si fa lì e i cookie restano, con lo stesso User-Agent. Se una GET ha bisogno di Referer, Origin o Cookie e il motore riceve un rifiuto, la rifà il download della TV. Gli script girano sulla pagina scaricata. Un token che esiste solo sull\'origine del sito (Gofile) da qui non si ottiene: la TV non installa un pacchetto nativo.</p><p>La riproduzione parte alla qualità più alta. Per HLS si usa la variante più alta, non Auto. PandaTV parte sul lettore Samsung. Un MP4 che chiede Referer, Origin o Cookie parte sul lettore Samsung; HLS resta su hls.js finché la rete non lo rifiuta.</p><p>Le estensioni arrivano dai repository indicati in Altro › Sfoglia.</p></div>', "");
   }
 
   function renderPlayerSettings() {
@@ -1205,7 +1205,7 @@
     paintDialog();
   }
 
-  function rememberPlayback(frame, positionMs, durationMs, done) {
+  function rememberPlayback(frame, positionMs, durationMs, done, disk) {
     const key = seriesKey(frame.sourceId, frame.seriesLink);
     const prev = Mly.memory.progress[key] || { watched: {} };
     const ep = frame.episodes[frame.episodeIndex];
@@ -1245,7 +1245,7 @@
     if (saved) saved.lastReadAt = Date.now();
     // Libreria, cronologia, progresso e aggiornamenti stanno nello stesso file:
     // una scrittura sola, non quattro flush di tutto lo stato.
-    Mly.db.saveProgress();
+    if (disk !== false) Mly.db.saveProgress();
   }
 
   async function playEpisode(frame, episodeIndex, startAt) {

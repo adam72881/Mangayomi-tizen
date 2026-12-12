@@ -13,6 +13,8 @@ ${CHROME:-google-chrome} --headless=new --autoplay-policy=no-user-gesture-requir
 sleep 4
 echo "=== flussoheader"
 node tools/flussoheader.mjs | tee /tmp/mly-flussoheadertest.out | grep -E "^(PASS|FAIL)" | cut -c1-200
+echo "=== copertine"
+node tools/copertinetest.mjs | tee /tmp/mly-copertinetest.out | grep -E "^(PASS|FAIL)" | cut -c1-200
 echo "=== storagetest"
 node tools/storagetest.mjs | tee /tmp/mly-storagetest.out | grep -E "^(PASS|FAIL)" | cut -c1-200
 # L'ordine conta: v032test parte da un'app appena aperta e installa AnimeWorld; gli altri la usano.
