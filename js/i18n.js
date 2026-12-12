@@ -12,7 +12,7 @@
     "Popolari": "Popular", "Ultimi": "Latest", "Cerca": "Search", "Filtri": "Filters", "Impostazioni": "Settings", "Web": "WebView",
     "Aggiorna": "Update", "Installa": "Install", "Disinstalla": "Uninstall", "Installata": "Installed", "Fissa": "Pin", "Sblocca": "Unpin",
     "Annulla": "Cancel", "OK": "OK", "Fatto": "Done", "Riprova": "Retry", "Modifica": "Edit", "Rimuovi": "Remove", "Azzera": "Reset",
-    "Carica altro": "Load more", "Caricamento": "Loading", "Caricamento…": "Loading…", "Ricerca in corso…": "Searching…", "Controllo in corso…": "Checking…",
+    "Carica altro": "Load more", "Caricamento": "Loading", "Caricamento…": "Loading…", "Altro…": "More…", "Ricerca in corso…": "Searching…", "Controllo in corso…": "Checking…",
     "Categorie": "Categories", "Nuova categoria": "New category", "Lettore": "Player", "Informazioni": "About", "Lingua": "Language",
     "Repository": "Repositories", "Repository anime": "Anime repositories", "Aggiungi repository": "Add repository",
     "Aggiungi alla libreria": "Add to library", "In libreria": "In library", "Controlla aggiornamenti": "Check for updates",
@@ -40,10 +40,12 @@
     "Parti alla qualità più alta": "Start at the highest quality", "Attivo. Per HLS viene bloccata la variante più alta, non Auto.": "On. For HLS the highest variant is locked, not Auto.",
     "Samsung AVPlay per MP4": "Samsung AVPlay for MP4", "Non disponibile su questo dispositivo. Si usano video HTML e hls.js.": "Not available on this device. HTML video and hls.js are used.",
     "Apri nel browser": "Open in browser", "Apri nel browser della TV": "Open in the TV browser",
-    "Questa TV non ha una WebView separata: Cookie, Referer e User-Agent non si impostano dalle estensioni. Per Chaturbate, «Accesso» apre la pagina del sito in questa app: la verifica dell'età o il login restano salvati. Non si aggirano.": "This TV has no separate WebView: extensions can't set Cookie, Referer or User-Agent. For Chaturbate, Sign in opens the site inside this app: the age check or the login stays saved. Nothing is bypassed.",
+    "Web apre il sito in questa app, come la WebView del telefono: il controllo del browser si fa lì e i cookie restano, con lo stesso User-Agent. Se una GET ha bisogno di Referer, Origin o Cookie e il motore riceve un rifiuto, la rifà il download della TV. Gli script girano sulla pagina scaricata. Un token che esiste solo sull'origine del sito (Gofile) da qui non si ottiene: la TV non installa un pacchetto nativo.": "Web opens the site in this app, like the phone WebView: the browser check runs there and the cookies stay, with the same User-Agent. If a GET needs Referer, Origin or Cookie and the engine is refused, the TV download API retries it. Scripts run on the downloaded page. A token that exists only on the site's origin (Gofile) can't be obtained here: the TV does not install a native package.",
     "OK due volte per sbloccare": "Press OK twice to unlock", "Premi ancora OK per sbloccare": "Press OK again to unlock", "Sbloccato": "Unlocked",
     "Mangayomi per TV Samsung. Libreria anime, estensioni e lettore, con la stessa API delle estensioni di Mangayomi.": "Mangayomi for Samsung TV. Anime library, extensions and player, with the same extension API as Mangayomi.",
-    "La riproduzione parte alla qualità più alta. Per HLS si usa la variante più alta, non Auto. PandaTV parte sul lettore Samsung, che può inviare Referer e Origin. Le altre sorgenti restano su hls.js finché la playlist si apre.": "Playback starts at the highest quality. For HLS the highest variant is used, not Auto. PandaTV starts on the Samsung player, which can send Referer and Origin. Other sources stay on hls.js while the playlist opens.",
+    "La riproduzione parte alla qualità più alta. Per HLS si usa la variante più alta, non Auto. PandaTV parte sul lettore Samsung. Un MP4 che chiede Referer, Origin o Cookie parte sul lettore Samsung; HLS resta su hls.js finché la rete non lo rifiuta.": "Playback starts at the highest quality. For HLS the highest variant is used, not Auto. PandaTV starts on the Samsung player. An MP4 that asks for Referer, Origin or Cookie starts on the Samsung player; HLS stays on hls.js until the network refuses it.",
+    "Il lettore Samsung non ha aperto il flusso.": "The Samsung player did not open the stream.",
+    "Il lettore Samsung non ha preparato il flusso.": "The Samsung player did not prepare the stream.",
     "Le estensioni arrivano dal repository indicato in Altro › Sfoglia.": "Extensions come from the repositories listed in More › Browse.",
     "Le estensioni arrivano dai repository indicati in Altro › Sfoglia.": "Extensions come from the repositories listed in More › Browse.",
     "L'app non aggira Cloudflare, anti-bot, paywall o verifiche dell'età.": "The app does not bypass Cloudflare, anti-bot checks, paywalls or age verification.",
@@ -70,6 +72,7 @@
   };
 
   const PATTERNS = [
+    [/^Pagina successiva non caricata\. (.+)$/, "Next page didn't load. $1"],
     [/^Inizia · Ep\. (.+)$/, "Start · Ep. $1"],
     [/^Inizia  · (.+)$/, "Start  · $1"],
     [/^Riprendi Ep\. (.+?) · (.+)$/, "Resume Ep. $1 · $2"],
