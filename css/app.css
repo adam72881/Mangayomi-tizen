@@ -54,6 +54,8 @@ img { display: block; }
 .vrow-meta, .row-meta, .meta, .lead, .query-line { color: #cac4d0; }
 .vrow.is-watched .vrow-title { color: #cac4d0; }
 .vrow.is-resume .vrow-meta { color: #d0bcff; }
+.source-status { flex: none; display: flex; align-items: center; gap: 16px; min-height: 64px; }
+.source-status p { margin: 0; flex: 1; min-width: 0; color: #cac4d0; }
 .rows { display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
 .row { display: flex; gap: 8px; align-items: center; }
 .row-main { flex: 1; padding: 12px 14px; background: #211f26; min-width: 0; }

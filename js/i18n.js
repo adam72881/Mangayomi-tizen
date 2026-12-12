@@ -72,6 +72,7 @@
   };
 
   const PATTERNS = [
+    [/^Pagina successiva non caricata\. (.+)$/, "Next page didn't load. $1"],
     [/^Inizia · Ep\. (.+)$/, "Start · Ep. $1"],
     [/^Inizia  · (.+)$/, "Start  · $1"],
     [/^Riprendi Ep\. (.+?) · (.+)$/, "Resume Ep. $1 · $2"],

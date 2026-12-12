@@ -19,7 +19,7 @@ echo "=== storagetest"
 node tools/storagetest.mjs | tee /tmp/mly-storagetest.out | grep -E "^(PASS|FAIL)" | cut -c1-200
 # L'ordine conta: v032test parte da un'app appena aperta e installa AnimeWorld; gli altri la usano.
 # persisttest è ultimo: ricarica la pagina e simula la chiusura Tizen.
-for t in v032test uninstalltest playertest navtest persisttest; do
+for t in v032test uninstalltest playertest navtest pagetest persisttest; do
   echo "=== $t"; timeout 300 node tools/$t.mjs $PORT | tee /tmp/mly-$t.out | grep -E "^(PASS|FAIL)" | cut -c1-200
 done
 echo "Totale: $(cat /tmp/mly-*test.out | grep -c '^PASS') PASS, $(cat /tmp/mly-*test.out | grep -c '^FAIL') FAIL"

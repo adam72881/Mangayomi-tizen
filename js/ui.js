@@ -2,7 +2,7 @@
    Library, Updates, History, Browse (Sources, Extensions, Migrate), More. */
 (function () {
   const Mly = (window.Mly = window.Mly || {});
-  const APP_VERSION = "0.3.17";
+  const APP_VERSION = "0.3.18";
   Mly.version = APP_VERSION;
   const STATUS = ["In corso", "Completato", "In pausa", "Cancellato", "Pubblicazione terminata"];
   const root = {
@@ -249,11 +249,18 @@
           focusIndex: frame.focusIndex || 0,
           onIndex: (i) => {
             frame.focusIndex = i;
-            // Like Mangayomi: the next page loads by itself when the focus nears the end of the grid.
-            if (frame.hasNext && !frame.appending && i >= (frame.items || []).length - 12) {
-              frame.appending = true;
-              loadSource(frame, true).then(() => { frame.appending = false; }, () => { frame.appending = false; });
+            // Un aggiornamento che non ha aggiunto titoli non deve rilanciare il caricamento.
+            if (frame._quiet) { frame._quiet = false; return; }
+            if (nearEnd(frame, i)) loadSource(frame, true);
+          },
+          onEdge: (dir) => {
+            if (dir !== "down") return;
+            if (frame.pageError) {
+              const btn = document.querySelector('[data-fid="src-page-retry"]');
+              if (btn) Mly.nav.focus(btn);
+              return;
             }
+            if (frame.hasNext) loadSource(frame, true);
           },
           onActivate: (item) => openDetail(frame.sourceId, item.link, item),
         });
@@ -388,7 +395,15 @@
     if (!frame) paint(renderRoot(), null);
     // Entering a source, as in Mangayomi: focus on the Popolari/Ultimi tab while
     // it loads, then on the first cover. Never on the Cerca button at the top.
-    else if (frame.name === "source") paint(renderSource(frame), frame.loading ? (frame.tab === "search" ? "src-search" : "src-tab-" + frame.tab) : frame.error ? "src-retry" : frame.items.length ? "grid-source" : (frame.tab === "search" ? "src-search" : "src-tab-" + frame.tab));
+    else if (frame.name === "source") {
+      const fid = frame.loading ? (frame.tab === "search" ? "src-search" : "src-tab-" + frame.tab)
+        : frame.error ? "src-retry"
+        : frame.pageError ? "src-page-retry"
+        : frame.items.length ? "grid-source"
+        : frame.hasNext ? "src-page-retry"
+        : (frame.tab === "search" ? "src-search" : "src-tab-" + frame.tab);
+      paint(renderSource(frame), fid);
+    }
     else if (frame.name === "detail") paint(renderDetail(frame), "detail-play");
     else if (frame.name === "player") paint(renderPlayer(frame), null);
     else if (frame.name === "prefs") paint(renderPrefs(frame), null);
@@ -668,10 +683,10 @@
     }
     if (frame.loading) body += '<div class="empty"><h2>Caricamento…</h2></div>';
     else if (frame.error) body += '<div class="empty"><h2>Impossibile caricare la sorgente</h2><p>' + esc(frame.error) + '</p>' + accessButtons(frame.sourceId, frame.error, true) + '<p class="row-meta">Versione ' + APP_VERSION + "</p></div>";
-    else if (!frame.items.length) body += '<div class="empty"><h2>Nessun risultato</h2></div>';
+    else if (!frame.items.length) body += '<div class="empty"><h2>Nessun risultato</h2>' + (frame.hasNext ? '<button type="button" class="primary" data-focus data-fid="src-page-retry" data-autofocus data-act="page-retry">Riprova</button>' : "") + "</div>";
     else {
       body += '<div id="grid-source" class="vgrid-host" data-mount="source" data-focus data-grid="1" data-fid="grid-source" data-up="' + (frame.tab === "search" ? "src-search" : "src-tab-" + frame.tab) + '" data-autofocus tabindex="0"></div>';
-      if (frame.hasNext) body += '<div class="footer-row"><button type="button" class="text-btn" data-focus data-act="more" data-up="grid-source">Carica altro</button></div>';
+      body += sourceStatusHtml(frame);
     }
     return '<section class="screen" data-screen="source"><header class="top"><h1>' + esc(src.name) + "</h1>" + tools + "</header>" + body + "</section>";
   }
@@ -1005,37 +1020,135 @@
     loadSource(frame, false);
   }
 
+  // true / "true" / 1: la fonte ha un'altra pagina. Una lista vuota non chiude
+  // il catalogo: Recenti di AnimeWorld toglie le serie già viste e può
+  // rispondere con zero titoli e hasNextPage ancora vero.
+  function hasNextPage(res) {
+    if (!res) return false;
+    const v = res.hasNextPage != null ? res.hasNextPage : res.hasNext;
+    return v === true || v === 1 || v === "1" || v === "true";
+  }
+  function freshItems(have, list) {
+    const seen = {};
+    (have || []).forEach((it) => { if (it && it.link) seen[it.link] = true; });
+    const out = [];
+    (list || []).forEach((it) => {
+      if (!it) return;
+      if (it.link && seen[it.link]) return;
+      if (it.link) seen[it.link] = true;
+      out.push(it);
+    });
+    return out;
+  }
+  // Ultime due righe, con le colonne vere. Un numero fisso di titoli lasciava
+  // fuori l'ultima riga quando le copertine per riga sono tante.
+  function nearEnd(frame, i) {
+    const n = (frame.items || []).length;
+    if (!frame.hasNext || frame.appending || frame.loading || frame.pageError || n < 1 || i < 0) return false;
+    const host = document.getElementById("grid-source");
+    const cols = Math.max(1, (host && host._grid && host._grid.cols) || 1);
+    const lastRow = Math.floor((n - 1) / cols);
+    return Math.floor(i / cols) >= lastRow - 1;
+  }
+  function sourceStatusHtml(frame) {
+    if (frame.appending) return '<div class="source-status" id="source-status" role="status"><p>Caricamento…</p></div>';
+    if (frame.pageError) {
+      return '<div class="source-status" id="source-status"><p>' + esc(frame.pageError) + '</p><button type="button" class="text-btn" data-focus data-fid="src-page-retry" data-act="page-retry" data-up="grid-source">Riprova</button></div>';
+    }
+    if (frame.hasNext) return '<div class="source-status" id="source-status"><button type="button" class="text-btn" data-focus data-act="more" data-up="grid-source">Carica altro</button></div>';
+    return '<div class="source-status" id="source-status"></div>';
+  }
+  function paintSourceStatus(frame) {
+    const el = document.getElementById("source-status");
+    if (!el) return false;
+    el.outerHTML = sourceStatusHtml(frame);
+    if (frame.pageError) {
+      const btn = document.querySelector('[data-fid="src-page-retry"]');
+      if (btn) Mly.nav.focus(btn);
+    }
+    return true;
+  }
+
   async function loadSource(frame, append) {
+    if (append && frame.appending) return;
     if (Mly.db && Mly.db.whenCodes) { try { await Mly.db.whenCodes(); } catch (e) {} }
     try { frame.supportsLatest = Mly.ext.supportsLatest(frame.sourceId); } catch (e) {}
+    frame.loadGen = (frame.loadGen || 0) + 1;
+    const gen = frame.loadGen;
+    const live = () => frame.loadGen === gen && top() === frame;
+    frame.appending = !!append;
     frame.loading = !append;
-    frame.error = "";
-    if (!append) render();
-    const page = append ? frame.page + 1 : 1;
+    frame.pageError = "";
+    if (!append) {
+      frame.error = "";
+      render();
+    } else if (!paintSourceStatus(frame)) {
+      render();
+    }
+    let page = append ? (frame.page || 1) + 1 : 1;
+    let added = 0;
+    let skips = 0;
     try {
-      let res;
-      if (frame.tab === "latest") res = await Mly.ext.call(frame.sourceId, "getLatestUpdates", (e) => e.getLatestUpdates(page));
-      else if (frame.tab === "search") res = await Mly.ext.call(frame.sourceId, "search", (e) => e.search(frame.query || "", page, frame.filters || []));
-      else res = await Mly.ext.call(frame.sourceId, "getPopular", (e) => e.getPopular(page));
-      if (top() !== frame) return;
-      const list = ((res && res.list) || []).map((item) => ({
-        name: item.name || "",
-        link: item.link || "",
-        imageUrl: absUrl((sourceOf(frame.sourceId) || {}).baseUrl, item.imageUrl || ""),
-      }));
-      frame.page = page;
-      frame.hasNext = !!(res && res.hasNextPage && list.length);
-      frame.items = append ? frame.items.concat(list) : list;
+      for (;;) {
+        let res;
+        if (frame.tab === "latest") res = await Mly.ext.call(frame.sourceId, "getLatestUpdates", (e) => e.getLatestUpdates(page));
+        else if (frame.tab === "search") res = await Mly.ext.call(frame.sourceId, "search", (e) => e.search(frame.query || "", page, frame.filters || []));
+        else res = await Mly.ext.call(frame.sourceId, "getPopular", (e) => e.getPopular(page));
+        if (!live()) return;
+        const list = ((res && res.list) || []).map((item) => ({
+          name: item.name || "",
+          link: item.link || "",
+          imageUrl: absUrl((sourceOf(frame.sourceId) || {}).baseUrl, item.imageUrl || ""),
+        }));
+        if (!list.length) {
+          const note = Mly.runtime.blockNote();
+          if (note) throw new Error(note);
+        }
+        const hasNext = hasNextPage(res);
+        const base = append ? frame.items : [];
+        const fresh = freshItems(base, list);
+        if (!fresh.length && hasNext && skips < 8) {
+          skips += 1;
+          frame.page = page;
+          page += 1;
+          continue;
+        }
+        frame.page = page;
+        frame.hasNext = hasNext;
+        frame.items = append ? frame.items.concat(fresh) : fresh;
+        added = fresh.length;
+        break;
+      }
+      if (!live()) return;
       frame.loading = false;
+      frame.appending = false;
       if (!frame.items.length) {
         const note = Mly.runtime.blockNote();
         if (note) frame.error = note;
       }
+      const host = document.getElementById("grid-source");
+      if (append && host && host._grid && !frame.error) {
+        host._grid.setItems(frame.items, true);
+        paintSourceStatus(frame);
+        const cur = Mly.nav.current();
+        const lost = !cur || !document.contains(cur);
+        if (lost && added === 0) frame._quiet = true;
+        if (lost) Mly.nav.focus(host);
+        else if (added > 0 && nearEnd(frame, host._grid.index)) loadSource(frame, true);
+        return;
+      }
       render();
     } catch (e) {
-      if (top() !== frame) return;
+      if (!live()) return;
       frame.loading = false;
-      frame.error = e.message || String(e);
+      frame.appending = false;
+      const msg = e.message || String(e);
+      if (append && frame.items.length) {
+        frame.pageError = "Pagina successiva non caricata. " + msg;
+        if (!paintSourceStatus(frame)) render();
+        return;
+      }
+      frame.error = msg;
       render();
     }
   }
@@ -1579,7 +1692,7 @@
       paintFilters();
       return;
     }
-    if (act === "more") { loadSource(frame, true); return; }
+    if (act === "more" || act === "page-retry") { loadSource(frame, true); return; }
     if (act === "src-retry") { loadSource(frame, false); return; }
     if (act === "detail-play") {
       const chapters = chaptersOf(frame.manga || {});

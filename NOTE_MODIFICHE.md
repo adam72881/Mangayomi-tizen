@@ -2,7 +2,13 @@
 
 Questo è l'unico file con le modifiche di ogni versione e lo stato attuale. `docs/STATO_E_PIANO.md` resta come diario storico dei primi passi (ambiente, firma, installazione).
 
-## Stato attuale (v0.3.17)
+## Stato attuale (v0.3.18)
+
+- In Sfoglia, Giù sull’ultima riga non chiedeva la pagina dopo: la griglia si fermava e la lista sembrava finita. Vale per Popolari, Ultimi, ricerca e filtri. Ora le ultime due righe, contate con le colonne vere, caricano la pagina successiva, e Giù sull’ultima riga la chiede di nuovo. In fondo si legge «Caricamento…».
+- Una pagina vuota con `hasNextPage` ancora vero non chiudeva il catalogo (Recenti di AnimeWorld può rispondere così). Si prova la successiva, fino a otto pagine vuote. Se la pagina fallisce, i titoli già visti restano e in fondo c’è Riprova.
+- AnimeSaturn `/ongoing/1`…`/4` e AnimeWorld `/filter?sort=6` hanno le pagine successive: l’estensione le leggeva già. Il buco era nell’app, la paginazione della 0.3.9 (PR #16) non era mai entrata. Il Referer della playlist (PR #17) non c’entra con questa lista: una GET rifiutata che chiedeva Referer la rifà già il download della TV.
+
+## Stato precedente (v0.3.17)
 
 - Le copertine sono un `<img src>` sulla miniatura, non un download. Se la griglia non ha ancora altezza non parte nessun caricamento: prima, con altezza 0, partivano tutte le righe insieme. Ora ne partono quattro alla volta; una che non risponde non tiene le altre. La miniatura che fallisce non viene sostituita dall'originale a piena risoluzione. Le immagini già lette restano in memoria (48): tornando sulla lista non si riscaricano. Quelle uscite di vista, ancora in volo, vengono interrotte.
 - Il punto di visione si aggiorna in memoria ogni 2 s e si scrive su disco ogni 15 s, e subito in pausa, in chiusura e quando la pagina si nasconde. Prima la scrittura del file intero cadeva nel mezzo della visione.
