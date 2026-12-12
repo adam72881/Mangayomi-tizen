@@ -12,7 +12,7 @@
     "Popolari": "Popular", "Ultimi": "Latest", "Cerca": "Search", "Filtri": "Filters", "Impostazioni": "Settings", "Web": "WebView",
     "Aggiorna": "Update", "Installa": "Install", "Disinstalla": "Uninstall", "Installata": "Installed", "Fissa": "Pin", "Sblocca": "Unpin",
     "Annulla": "Cancel", "OK": "OK", "Fatto": "Done", "Riprova": "Retry", "Modifica": "Edit", "Rimuovi": "Remove", "Azzera": "Reset",
-    "Carica altro": "Load more", "Caricamento": "Loading", "Caricamento…": "Loading…", "Ricerca in corso…": "Searching…", "Controllo in corso…": "Checking…",
+    "Carica altro": "Load more", "Caricamento": "Loading", "Caricamento…": "Loading…", "Altro…": "More…", "Ricerca in corso…": "Searching…", "Controllo in corso…": "Checking…",
     "Categorie": "Categories", "Nuova categoria": "New category", "Lettore": "Player", "Informazioni": "About", "Lingua": "Language",
     "Repository": "Repositories", "Repository anime": "Anime repositories", "Aggiungi repository": "Add repository",
     "Aggiungi alla libreria": "Add to library", "In libreria": "In library", "Controlla aggiornamenti": "Check for updates",

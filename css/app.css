@@ -65,8 +65,8 @@ img { display: block; }
 .empty { margin: auto; text-align: center; max-width: 720px; }
 .empty h2 { margin: 8px 0; font-size: 32px; }
 .empty-mark { color: #d0bcff; display: flex; justify-content: center; }
-.detail-screen { display: grid; grid-template-columns: 46fr 54fr; gap: 36px; padding-top: 32px; }
-.detail-left, .detail-right { min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.detail-screen { display: grid; grid-template-columns: 46fr 54fr; grid-template-rows: minmax(0, 1fr); gap: 36px; padding-top: 32px; }
+.detail-left, .detail-right { min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
 .detail-left { gap: 18px; }
 .detail-hero { display: flex; gap: 24px; align-items: flex-start; }
 .detail-cover { flex: none; width: 220px; height: 320px; object-fit: cover; border-radius: 14px; background: #2b2930; }
@@ -83,7 +83,12 @@ img { display: block; }
 .dact { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 8px; border-radius: 16px; background: #211f26; color: #e6e0e9; border: 3px solid transparent; font-size: 18px; }
 .dact-icon svg { width: 30px; height: 30px; fill: #d0bcff; }
 .dact.is-focused { border-color: #d0bcff; background: #4a4458; }
-.desc { color: #e6e0e9; font-size: 20px; line-height: 1.45; max-height: 7.25em; overflow: hidden; margin: 0; }
+.desc { position: relative; flex: 1 1 auto; min-height: 4.5em; margin: 0; padding: 8px 12px; overflow: hidden; color: #e6e0e9; font-size: 22px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; border: 3px solid transparent; border-radius: 14px; text-align: left; }
+.desc.is-focused { border-color: #d0bcff; }
+.desc.is-open { overflow-y: auto; }
+.desc.is-clipped { padding-bottom: 40px; }
+.desc-more { display: none; position: absolute; left: 12px; right: 12px; bottom: 8px; color: #d0bcff; font-size: 20px; font-weight: 700; }
+.desc.is-clipped .desc-more { display: block; }
 [data-mount="episodes"] .vrow { height: 128px; gap: 18px; }
 [data-mount="episodes"] .vrow-thumb img { width: 192px; height: 108px; }
 [data-mount="episodes"] .vrow-title { font-size: 22px; max-height: 2.6em; }

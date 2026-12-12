@@ -2,7 +2,7 @@
    Library, Updates, History, Browse (Sources, Extensions, Migrate), More. */
 (function () {
   const Mly = (window.Mly = window.Mly || {});
-  const APP_VERSION = "0.3.18";
+  const APP_VERSION = "0.3.19";
   Mly.version = APP_VERSION;
   const STATUS = ["In corso", "Completato", "In pausa", "Cancellato", "Pubblicazione terminata"];
   const root = {
@@ -225,10 +225,40 @@
     if (!fid && !top() && was && stage().contains(was) && was.dataset.fid) fid = was.dataset.fid;
     stage().innerHTML = html;
     mountGrids();
+    markDescOverflow();
     if (top() && top().name === "player") Mly.player.attach(top());
     const rootEl = fid && document.querySelector('[data-fid="' + fid + '"]');
     const el = rootEl || stage().querySelector("[data-autofocus]") || stage().querySelector("[data-focus]");
     if (el) Mly.nav.focus(el);
+  }
+
+  // Il riassunto usa lo spazio libero della colonna. Se non ci sta, «Altro…».
+  function markDescOverflow() {
+    const el = document.querySelector("[data-fid=detail-desc]");
+    if (!el) return;
+    if (!el._ro && window.ResizeObserver) {
+      el._ro = new ResizeObserver(() => markDescOverflow());
+      el._ro.observe(el);
+    }
+    const open = el.classList.contains("is-open");
+    const clipped = !open && el.scrollHeight > el.clientHeight + 8;
+    if (el.classList.contains("is-clipped") !== clipped) el.classList.toggle("is-clipped", clipped);
+  }
+  // Aperto, Su e Giù scorrono il testo. Ai bordi il focus si sposta.
+  function scrollDesc(dir) {
+    const el = Mly.nav.current();
+    if (!el || el.dataset.fid !== "detail-desc" || !el.classList.contains("is-open")) return false;
+    const max = el.scrollHeight - el.clientHeight;
+    if (max <= 2) return false;
+    if (dir === "down" && el.scrollTop < max - 2) {
+      el.scrollTop = Math.min(max, el.scrollTop + Math.max(48, el.clientHeight * 0.6));
+      return true;
+    }
+    if (dir === "up" && el.scrollTop > 2) {
+      el.scrollTop = Math.max(0, el.scrollTop - Math.max(48, el.clientHeight * 0.6));
+      return true;
+    }
+    return false;
   }
 
   function mountGrids() {
@@ -726,7 +756,7 @@
     const left = '<div class="detail-hero">' + (cover ? '<img class="detail-cover" alt="" width="220" height="320" src="' + esc(cover) + '">' : '<div class="detail-cover"></div>') + '<div class="detail-info"><h1>' + esc(name) + "</h1><p class=\"meta\">" + esc(meta) + "</p>" + tags + "</div></div>" +
       '<button type="button" class="primary-action" data-focus data-autofocus data-fid="detail-play" data-act="detail-play">' + DICON.play + "<span>" + esc(choice.label) + "</span></button>" +
       '<div class="dactions">' + actions + "</div>" +
-      "<p class=\"desc\">" + esc(manga.description || "") + "</p>";
+      (manga.description ? '<div class="desc' + (frame.descOpen ? " is-open" : "") + '" data-focus data-fid="detail-desc" data-act="detail-desc" tabindex="0">' + esc(manga.description) + '<span class="desc-more">Altro…</span></div>' : "");
     let right;
     if (frame.loading && !chapters.length) right = '<div class="empty"><h2>Caricamento…</h2></div>';
     else if (frame.error && !chapters.length) right = '<div class="empty"><p>' + esc(frame.error) + "</p>" + accessButtons(frame.sourceId, frame.error, false) + '<p class="row-meta">Versione ' + APP_VERSION + "</p></div>";
@@ -1694,6 +1724,16 @@
     }
     if (act === "more" || act === "page-retry") { loadSource(frame, true); return; }
     if (act === "src-retry") { loadSource(frame, false); return; }
+    if (act === "detail-desc") {
+      frame.descOpen = !frame.descOpen;
+      const el = document.querySelector("[data-fid=detail-desc]");
+      if (el) {
+        el.classList.toggle("is-open", !!frame.descOpen);
+        if (!frame.descOpen) el.scrollTop = 0;
+        markDescOverflow();
+      }
+      return;
+    }
     if (act === "detail-play") {
       const chapters = chaptersOf(frame.manga || {});
       const choice = resumeChoice(frame.sourceId, frame.link, chapters);
@@ -1908,7 +1948,9 @@
     }
     if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") {
       e.preventDefault();
-      Mly.nav.move(e.key.replace("Arrow", "").toLowerCase());
+      const dir = e.key.replace("Arrow", "").toLowerCase();
+      if ((dir === "up" || dir === "down") && scrollDesc(dir)) return;
+      Mly.nav.move(dir);
       return;
     }
     if (e.key === "Enter" || e.key === " ") {

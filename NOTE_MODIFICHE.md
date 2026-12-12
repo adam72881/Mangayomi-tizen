@@ -2,7 +2,12 @@
 
 Questo è l'unico file con le modifiche di ogni versione e lo stato attuale. `docs/STATO_E_PIANO.md` resta come diario storico dei primi passi (ambiente, firma, installazione).
 
-## Stato attuale (v0.3.18)
+## Stato attuale (v0.3.19)
+
+- Nel dettaglio il riassunto era un paragrafo alto al massimo 7.25em (`max-height` in `css/app.css`, già nella 0.3.12) e non era un elemento del focus. Il testo si tagliava a metà frase e sotto restava vuoto, perché la colonna sinistra non gli dava lo spazio libero. Il telecomando lo saltava. La 0.3.9 (PR #16, mai unita) lo rendeva selezionabile; dalla 0.3.12 in poi quel pezzo non c’è.
+- Ora il riassunto occupa lo spazio sotto i pulsanti. Se non ci sta compare «Altro…». È fra i pulsanti e la lista episodi: Giù ci arriva, OK lo apre e lo richiude, e da aperto Su e Giù scorrono. A destra, verso gli episodi, la navigazione è quella di prima.
+
+## Stato precedente (v0.3.18)
 
 - In Sfoglia, Giù sull’ultima riga non chiedeva la pagina dopo: la griglia si fermava e la lista sembrava finita. Vale per Popolari, Ultimi, ricerca e filtri. Ora le ultime due righe, contate con le colonne vere, caricano la pagina successiva, e Giù sull’ultima riga la chiede di nuovo. In fondo si legge «Caricamento…».
 - Una pagina vuota con `hasNextPage` ancora vero non chiudeva il catalogo (Recenti di AnimeWorld può rispondere così). Si prova la successiva, fino a otto pagine vuote. Se la pagina fallisce, i titoli già visti restano e in fondo c’è Riprova.
